@@ -1,0 +1,35 @@
+## Guide / planning docs (not for repo)
+do_not_upload/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Generated pipeline outputs (large / reproducible)
+models/*.pkl
+models/*.keras
+models/*.tflite
+data/*.csv
+data/*.pkl
+results/*.csv
+figures/*.pngm

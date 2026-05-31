@@ -7,6 +7,9 @@ Reports: model size (KB), mean ± std latency (ms), 95th percentile latency.
 Target: < 50 ms per inference on mid-range Android.
 """
 
+import os
+os.environ['TF_USE_LEGACY_KERAS'] = '1'
+
 import numpy as np
 import time
 import tensorflow as tf

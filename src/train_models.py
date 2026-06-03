@@ -26,7 +26,8 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
 from sklearn.metrics import (mean_absolute_error, r2_score,
                              accuracy_score, classification_report)
-from sklearn.model_selection import KFold, cross_val_score
+import scipy.stats as stats
+from sklearn.model_selection import KFold, cross_val_score, LeaveOneOut
 import tensorflow as tf
 from tensorflow import keras
 
@@ -51,6 +52,14 @@ os.makedirs('results', exist_ok=True)
 os.makedirs('figures', exist_ok=True)
 
 results = {}
+
+
+def compute_ci(scores: np.ndarray, confidence: float = 0.95) -> tuple:
+    """95% CI via t-distribution. Appropriate for small N (e.g. N=50 real participants)."""
+    n  = len(scores)
+    se = stats.sem(scores)
+    h  = se * stats.t.ppf((1 + confidence) / 2, df=n - 1)
+    return float(scores.mean()), float(h)
 
 # ══════════════════════════════════════════════════════════════════════════════
 # MODEL 1: Linear Regression (Baseline)
@@ -88,13 +97,38 @@ results['Random Forest'] = {'MAE': mae_rf, 'R2': r2_rf}
 joblib.dump(rf_reg, 'models/random_forest_regressor.pkl')
 print(f"Random Forest — MAE: {mae_rf:.3f} D, R²: {r2_rf:.3f}")
 
-# 5-fold cross-validation
-cv_scores = cross_val_score(
-    rf_reg, X_train_scaled, y_reg_train,
-    cv=KFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE),
-    scoring='neg_mean_absolute_error', n_jobs=-1
-)
-print(f"RF 5-fold CV MAE: {-cv_scores.mean():.3f} ± {cv_scores.std():.3f} D")
+# ── Cross-validation (adapts to dataset size) ─────────────────────────────────
+splits_meta = joblib.load('data/preprocessed_splits.pkl')
+mode = splits_meta.get('mode', 'synthetic_only')
+
+if mode == 'combined':
+    # Real test set is small — report LOO-CV on real participants
+    print("\nMode: combined (real test set). Reporting LOO-CV for paper tables.")
+    loo = LeaveOneOut()
+    loo_errors = []
+    for tr_idx, te_idx in loo.split(X_test_scaled):
+        X_loo_train = np.vstack([X_train_scaled, X_test_scaled[tr_idx]])
+        y_loo_train = np.concatenate([y_reg_train, y_reg_test[tr_idx]])
+        rf_loo = RandomForestRegressor(n_estimators=200, random_state=RANDOM_STATE,
+                                        n_jobs=-1, max_features='sqrt')
+        rf_loo.fit(X_loo_train, y_loo_train)
+        pred = rf_loo.predict(X_test_scaled[te_idx])
+        loo_errors.append(abs(y_reg_test[te_idx[0]] - pred[0]))
+    loo_mae_mean, loo_mae_h = compute_ci(np.array(loo_errors))
+    print(f"LOO-CV MAE (real participants): {loo_mae_mean:.3f} ± {loo_mae_h:.3f} D (95% CI)")
+    results['Random Forest']['LOO_MAE']    = loo_mae_mean
+    results['Random Forest']['LOO_MAE_CI'] = loo_mae_h
+else:
+    # Synthetic only — 5-fold CV
+    cv_scores = cross_val_score(
+        rf_reg, X_train_scaled, y_reg_train,
+        cv=KFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE),
+        scoring='neg_mean_absolute_error', n_jobs=-1
+    )
+    cv_mae_mean, cv_mae_h = compute_ci(-cv_scores)
+    print(f"RF 5-fold CV MAE: {cv_mae_mean:.3f} ± {cv_mae_h:.3f} D (95% CI)")
+    results['Random Forest']['CV_MAE']    = cv_mae_mean
+    results['Random Forest']['CV_MAE_CI'] = cv_mae_h
 
 # ── SHAP Explainability [NOVEL CONTRIBUTION 4] ───────────────────────────────
 print("\nComputing SHAP values...")

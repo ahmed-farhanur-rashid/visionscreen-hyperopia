@@ -6,6 +6,8 @@ plausible distributions and physics constraints.
 After generating base columns, calls:
   1. engineer_all_features() from feature_engineering.py
   2. disambiguate() from presbyopia_disambiguator.py
+
+Near-only protocol: far_accuracy and accuracy_gap are NOT stored in the DataFrame.
 """
 
 import sys
@@ -34,10 +36,10 @@ def generate_dataset(n: int = TARGET_N, seed: int = RANDOM_STATE) -> pd.DataFram
       - A_max = max(0, 25 - 0.4 * age)  (Hofstetter)
       - near_accuracy: hyperopia U(0.20, 0.55); normal U(0.70, 0.99)
       - far_accuracy: hyperopia U(0.75, 0.99); normal U(0.70, 0.99)
+        (kept as local var for disambiguate() only, NOT stored in DataFrame)
       - near_response_time: hyperopia U(800, 2500) ms; normal U(400, 900) ms
       - near_min_font = clip(14 - sphere * 1.5 + N(0, 1.5), 7, 22)
       - cs_factor = max(0.60, 1.0 - 0.006 * max(0, age - 20))  (Owsley 1983)
-      - accuracy_gap = far_accuracy - near_accuracy
     """
     rng = np.random.RandomState(seed)
 
@@ -66,7 +68,7 @@ def generate_dataset(n: int = TARGET_N, seed: int = RANDOM_STATE) -> pd.DataFram
         rng.uniform(0.70, 0.99, n),
     )
 
-    # Far accuracy
+    # Far accuracy (kept as local variable for disambiguate() — NOT stored in DataFrame)
     far_accuracy = np.where(
         is_hyperopia,
         rng.uniform(0.75, 0.99, n),
@@ -88,10 +90,7 @@ def generate_dataset(n: int = TARGET_N, seed: int = RANDOM_STATE) -> pd.DataFram
     # Contrast sensitivity factor (Owsley 1983)
     cs_factor = np.maximum(0.60, 1.0 - 0.006 * np.maximum(0, ages - 20))
 
-    # Accuracy gap (original feature)
-    accuracy_gap = far_accuracy - near_accuracy
-
-    # Build base DataFrame
+    # Build base DataFrame — near-only protocol: no far_accuracy, no accuracy_gap
     df = pd.DataFrame({
         'age': ages,
         'gender': genders,
@@ -99,20 +98,20 @@ def generate_dataset(n: int = TARGET_N, seed: int = RANDOM_STATE) -> pd.DataFram
         'cs_factor': cs_factor,
         'near_min_font': near_min_font,
         'near_accuracy': near_accuracy,
-        'far_accuracy': far_accuracy,
         'near_response_time': near_response_time,
-        'accuracy_gap': accuracy_gap,
         'sphere': sphere,
         'label': labels_str,
     })
 
-    # ── Add engineered features ───────────────────────────────────────────────
-    df = engineer_all_features(df)
+    # ── Add engineered features (synthetic_mode=True) ─────────────────────────
+    df = engineer_all_features(df, synthetic_mode=True)
 
     # ── Add disambiguation labels ─────────────────────────────────────────────
+    # far_accuracy kept as local var, passed as keyword argument
     disambiguation = df.apply(
         lambda r: disambiguate(
-            r['age'], r['near_accuracy'], r['far_accuracy'], r['sphere']
+            r['age'], r['near_accuracy'], r['sphere'],
+            far_clarity=far_accuracy[r.name],
         ),
         axis=1,
     )

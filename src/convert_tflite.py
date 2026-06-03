@@ -36,10 +36,15 @@ def convert_and_benchmark():
     weights = [w.numpy() for w in k3_model.weights]
     del k3_model
 
+    # ── Load scaler to get actual feature count ───────────────────────────────
+    scaler     = joblib.load('models/scaler.pkl')
+    n_features = scaler.n_features_in_
+    print(f"Feature count from scaler: {n_features}")
+
     # ── Rebuild same architecture in tf-keras (Keras 2.x) ────────────────────
     print("Rebuilding in tf-keras and loading weights...")
     tfk_model = tf.keras.Sequential([
-        tf.keras.layers.Input(shape=(10,)),
+        tf.keras.layers.Input(shape=(n_features,)),
         tf.keras.layers.Dense(128, activation='relu'),
         tf.keras.layers.BatchNormalization(),
         tf.keras.layers.Dropout(0.3),
@@ -54,7 +59,7 @@ def convert_and_benchmark():
     # ── Convert to TFLite via concrete function ───────────────────────────────
     print("Converting to TFLite (INT8 post-training quantisation)...")
 
-    @tf.function(input_signature=[tf.TensorSpec(shape=(1, 10), dtype=tf.float32)])
+    @tf.function(input_signature=[tf.TensorSpec(shape=(1, n_features), dtype=tf.float32)])
     def serve(x):
         return tfk_model(x, training=False)
 
@@ -80,14 +85,14 @@ def convert_and_benchmark():
     in_det = interpreter.get_input_details()
     out_det = interpreter.get_output_details()
 
-    # Test input: raw feature values, then scale using the training scaler
-    # [near_min_font, near_accuracy, near_response_time, accuracy_gap,
-    #  latency_slope, acc_reserve_ratio, age_weighted_gap, age, cs_factor, A_max]
-    scaler = joblib.load('models/scaler.pkl')
-    test_input_raw = np.array(
-        [[10.5, 0.38, 1200, 0.55, 45.0, 0.82, 0.70, 35, 0.91, 11.0]],
-        dtype=np.float32,
-    )
+    # Build a plausible near-only test input using actual feature count
+    # Order matches FEATURE_COLS: near_min_font, near_accuracy, near_response_time,
+    #   latency_slope, acc_reserve_ratio, age, cs_factor, A_max
+    test_input_raw = np.zeros((1, n_features), dtype=np.float32)
+    test_values    = [10.5, 0.38, 1200.0, 45.0, 0.82, 35.0, 0.91, 11.0]
+    for i, v in enumerate(test_values[:n_features]):
+        test_input_raw[0, i] = v
+
     test_input = scaler.transform(test_input_raw).astype(np.float32)
 
     # Warm-up: 50 inferences

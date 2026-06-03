@@ -13,9 +13,9 @@ Phase 1 (current — no real data):
   Bootstrap with a small physics-based seed, then use CTGAN to expand to N=500.
 
 Phase 2 (when real data is available):
-  Replace generate_seed() with:
-    real_df = pd.read_csv('data/raw/real_participants.csv')
-    augmented = train_and_sample(real_df, target_n=max(500, len(real_df) * 6))
+  Detects data/raw/real_participants_processed.csv and trains CTGAN on real data.
+
+Near-only protocol: far_accuracy and accuracy_gap are NOT in BASE_COLS.
 """
 
 import sys
@@ -27,17 +27,20 @@ from ctgan import CTGAN
 # Ensure src/ is on the path for sibling imports
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from config import (SEED_N, TARGET_N, CTGAN_EPOCHS, CTGAN_BATCH, RANDOM_STATE)
+from config import (
+    SEED_N, TARGET_N, CTGAN_EPOCHS, CTGAN_BATCH, RANDOM_STATE,
+    REAL_DATA_PROCESSED_PATH, USE_REAL_FOR_CTGAN,
+)
 from feature_engineering import engineer_all_features
 from presbyopia_disambiguator import disambiguate
 
 DISCRETE_COLS = ['label', 'gender']
 
-# Base columns only — NO engineered features (they are derivatives)
+# Near-only protocol: far_accuracy and accuracy_gap removed
 BASE_COLS = [
     'age', 'gender', 'A_max', 'cs_factor', 'near_min_font',
-    'near_accuracy', 'far_accuracy', 'near_response_time',
-    'accuracy_gap', 'sphere', 'label',
+    'near_accuracy', 'near_response_time',
+    'sphere', 'label',
 ]
 
 
@@ -64,9 +67,6 @@ def generate_seed(n: int = SEED_N) -> pd.DataFrame:
     near_acc = np.where(
         is_hyp, rng.uniform(0.20, 0.55, n), rng.uniform(0.70, 0.99, n)
     )
-    far_acc = np.where(
-        is_hyp, rng.uniform(0.75, 0.99, n), rng.uniform(0.70, 0.99, n)
-    )
     near_rt = np.where(
         is_hyp, rng.uniform(800, 2500, n), rng.uniform(400, 900, n)
     )
@@ -74,13 +74,12 @@ def generate_seed(n: int = SEED_N) -> pd.DataFrame:
         14 - sphere * 1.5 + rng.normal(0, 1.5, n), 7, 22
     )
     cs_factor = np.maximum(0.60, 1.0 - 0.006 * np.maximum(0, ages - 20))
-    acc_gap = far_acc - near_acc
 
     return pd.DataFrame({
         'age': ages, 'gender': genders, 'A_max': A_max,
         'cs_factor': cs_factor, 'near_min_font': near_font,
-        'near_accuracy': near_acc, 'far_accuracy': far_acc,
-        'near_response_time': near_rt, 'accuracy_gap': acc_gap,
+        'near_accuracy': near_acc,
+        'near_response_time': near_rt,
         'sphere': sphere, 'label': labels,
     })
 
@@ -101,14 +100,10 @@ def train_and_sample(seed_df: pd.DataFrame,
     # Post-hoc physics constraints
     synthetic['near_response_time'] = synthetic['near_response_time'].clip(100, 4000)
     synthetic['near_accuracy'] = synthetic['near_accuracy'].clip(0.05, 1.0)
-    synthetic['far_accuracy'] = synthetic['far_accuracy'].clip(0.05, 1.0)
     synthetic['near_min_font'] = synthetic['near_min_font'].clip(7, 22)
     synthetic['A_max'] = synthetic['A_max'].clip(0, 20)
     synthetic['age'] = synthetic['age'].clip(15, 70).astype(int)
     synthetic['gender'] = synthetic['gender'].clip(0, 1).round().astype(int)
-
-    # Recompute accuracy_gap after clipping
-    synthetic['accuracy_gap'] = synthetic['far_accuracy'] - synthetic['near_accuracy']
 
     return synthetic
 
@@ -118,31 +113,43 @@ if __name__ == '__main__':
     print("CTGAN Synthetic Data Generation")
     print("=" * 60)
 
-    # Step 1: Generate physics seed
-    seed = generate_seed()
-    print(f"\nSeed dataset: {len(seed)} rows, {len(seed.columns)} columns")
+    real_exists = os.path.exists(REAL_DATA_PROCESSED_PATH)
 
-    # Step 2: Train CTGAN and sample
+    if USE_REAL_FOR_CTGAN and real_exists:
+        print(f"\n[Phase 2] Real data found at {REAL_DATA_PROCESSED_PATH}")
+        print("CTGAN will train on real participants.")
+        raw_for_ctgan = pd.read_csv(REAL_DATA_PROCESSED_PATH)
+        seed = raw_for_ctgan[BASE_COLS].copy()
+        n_synth = max(TARGET_N, len(seed) * 6)
+        print(f"Real rows for CTGAN training: {len(seed)}")
+        print(f"Synthetic rows to generate:   {n_synth}")
+    else:
+        if USE_REAL_FOR_CTGAN and not real_exists:
+            print(f"\n[Phase 1] USE_REAL_FOR_CTGAN=True but {REAL_DATA_PROCESSED_PATH} "
+                  f"not found. Run load_real_data.py first. Falling back to physics seed.")
+        else:
+            print("\n[Phase 1] USE_REAL_FOR_CTGAN=False. Using physics seed.")
+        seed = generate_seed()
+        n_synth = TARGET_N
+
     print(f"\nTraining CTGAN ({CTGAN_EPOCHS} epochs, batch={CTGAN_BATCH})...")
-    synthetic = train_and_sample(seed)
+    synthetic = train_and_sample(seed, target_n=n_synth)
     print(f"\nCTGAN sampling complete: {len(synthetic)} rows")
 
-    # Step 3: Add engineered features (plan.md Fix #4)
-    synthetic = engineer_all_features(synthetic)
+    # Add engineered features (synthetic_mode=True)
+    synthetic = engineer_all_features(synthetic, synthetic_mode=True)
 
-    # Step 4: Add disambiguation labels
+    # Disambiguation — no far_accuracy in near-only protocol
     disambiguation = synthetic.apply(
-        lambda r: disambiguate(
-            r['age'], r['near_accuracy'], r['far_accuracy'], r['sphere']
-        ),
+        lambda r: disambiguate(r['age'], r['near_accuracy'], r['sphere']),
         axis=1,
     )
     synthetic['disambig_label'] = [d['label'] for d in disambiguation]
     synthetic['structural_sphere'] = [d['structural_sphere'] for d in disambiguation]
     synthetic['presbyopic_add'] = [d['add_power'] for d in disambiguation]
     synthetic['disambig_confidence'] = [d['confidence'] for d in disambiguation]
+    synthetic['source'] = 'synthetic'
 
-    # Step 5: Save
     os.makedirs('data', exist_ok=True)
     synthetic.to_csv('data/hyperopia_dataset_ctgan.csv', index=False)
 

@@ -1,10 +1,15 @@
 """
 VisionScreen Pro — Feature Engineering Module
-[NOVEL] Implements latency_slope, acc_reserve_ratio, and age_weighted_gap.
+[NOVEL] Implements latency_slope and acc_reserve_ratio.
 
-Corrected latency_slope sign convention (plan.md Fix #1):
+Corrected latency_slope sign convention:
   Sizes sorted ascending. Slope of RT vs font_size is negative (RT falls as
   font grows). We negate so that a larger positive value = stronger hyperopia signal.
+
+Noise is intentionally large (σ=15 ms/px) in synthetic mode to prevent the model
+from trivially recovering sphere from this feature during synthetic evaluation.
+In real data, this is computed from actual per-font RT measurements.
+Expected R² between latency_slope and sphere in synthetic data: ~0.45–0.60.
 """
 
 import numpy as np
@@ -46,47 +51,59 @@ def compute_latency_slope_synthetic(sphere_value: float, age: float,
     """
     Simulate latency_slope for synthetic data pipeline.
 
-    Returns a plausible slope given sphere and age.
-    +1 D ≈ 18 ms/px increase (heuristic, not from published formula).
+    Noise is intentionally large (σ=15 ms/px) to prevent the model from
+    trivially recovering sphere from this feature during synthetic evaluation.
+    In real data, this is computed from actual per-font RT measurements.
+    Expected R² between latency_slope and sphere in synthetic data: ~0.45–0.60.
     """
-    base_slope = max(0.0, sphere_value * 18.0)
-    age_penalty = max(0.0, (age - 30) * 0.8)
-    noise = np.random.normal(0, 5.0)
-    return float(np.clip(base_slope + age_penalty + noise, 0, 120))
+    base_slope  = max(0.0, sphere_value * 12.0)   # reduced from 18.0
+    age_penalty = max(0.0, (age - 30) * 0.5)      # reduced from 0.8
+    noise       = np.random.normal(0, 15.0)        # increased from 5.0
+    confound    = np.random.normal(0, 6.0)         # individual variance
+    return float(np.clip(base_slope + age_penalty + noise + confound, 0, 120))
 
 
 # ── Master feature engineering function ──────────────────────────────────────
 
-def engineer_all_features(df: pd.DataFrame) -> pd.DataFrame:
+def engineer_all_features(df: pd.DataFrame,
+                           synthetic_mode: bool = False) -> pd.DataFrame:
     """
     Add all engineered features to dataframe.
 
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Must contain: near_accuracy, near_response_time, near_min_font, age, A_max.
+    synthetic_mode : bool
+        If True, computes latency_slope from sphere value (synthetic pipeline).
+        If False, expects latency_slope to already be present (real-data path).
+
     Features added:
-      - accuracy_gap: far_accuracy - near_accuracy (original)
-      - latency_slope: temporal biomarker [NOVEL]
-      - acc_reserve_ratio: A_max / required_near_power [NOVEL]
-      - age_weighted_gap: accuracy_gap × age_weight [NOVEL]
+      latency_slope     — temporal biomarker [NOVEL]; computed or expected present
+      acc_reserve_ratio — A_max / REQUIRED_NEAR_POWER [NOVEL]
+
+    Features REMOVED vs original:
+      accuracy_gap      — required far_accuracy; not collected in near-only protocol
+      age_weighted_gap  — derived from accuracy_gap; same reason
     """
     df = df.copy()
 
-    # Feature 1: accuracy gap (original)
-    if 'accuracy_gap' not in df.columns:
-        df['accuracy_gap'] = df['far_accuracy'] - df['near_accuracy']
+    # Feature: latency slope [NOVEL]
+    if synthetic_mode:
+        if 'latency_slope' not in df.columns:
+            df['latency_slope'] = df.apply(
+                lambda r: compute_latency_slope_synthetic(r['sphere'], r['age']),
+                axis=1,
+            )
+    else:
+        if 'latency_slope' not in df.columns:
+            raise ValueError(
+                "latency_slope column missing from real data. "
+                "Run load_real_data.py first — it computes latency_slope "
+                "from per-font response times recorded during testing."
+            )
 
-    # Feature 2: latency slope [NOVEL]
-    if 'latency_slope' not in df.columns:
-        df['latency_slope'] = df.apply(
-            lambda r: compute_latency_slope_synthetic(r['sphere'], r['age']),
-            axis=1,
-        )
-
-    # Feature 3: accommodation reserve ratio [NOVEL]
-    # How much accommodation is left relative to required near power?
+    # Feature: accommodation reserve ratio [NOVEL]
     df['acc_reserve_ratio'] = np.clip(df['A_max'] / REQUIRED_NEAR_POWER, 0, 3)
-
-    # Feature 4: age-weighted accuracy gap [NOVEL]
-    # Scales down the gap for young accommodators to reduce false positives
-    age_weight = np.where(df['age'] < 35, 0.6, 1.0)
-    df['age_weighted_gap'] = df['accuracy_gap'] * age_weight
 
     return df

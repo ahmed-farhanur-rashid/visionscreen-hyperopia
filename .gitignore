@@ -33,3 +33,6 @@ Thumbs.db
 #data/*.pkl
 #results/*.csv
 #figures/*.png
+
+# Folders
+docs/

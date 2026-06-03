@@ -15,44 +15,40 @@
     user-select: none; -webkit-user-select: none;
   }
 
-  /* ── Controls (top) ────────────────────────────────────────────────────── */
   #controls {
     position: fixed; top: 0; left: 0; right: 0;
     display: flex; align-items: center; justify-content: center;
-    gap: 12px; padding: 14px; background: rgba(0,0,0,0.85);
+    gap: 10px; padding: 12px; background: rgba(0,0,0,0.85);
     z-index: 10; flex-wrap: wrap;
   }
-  #controls label { font-size: 14px; color: #aaa; }
-  #controls select {
-    padding: 8px; font-size: 16px; border: 1px solid #444;
-    border-radius: 6px; background: #111; color: #fff;
-  }
   .ctrl-btn {
-    padding: 10px 20px; font-size: 15px; border: none;
+    padding: 10px 18px; font-size: 15px; border: none;
     border-radius: 8px; color: #fff; cursor: pointer;
   }
-  .btn-show { background: #2196F3; }
-  .btn-show:active { background: #1565C0; }
+  .btn-start { background: #2196F3; }
+  .btn-start:active { background: #1565C0; }
   .btn-correct { background: #4CAF50; }
   .btn-correct:active { background: #2E7D32; }
   .btn-wrong { background: #f44336; }
   .btn-wrong:active { background: #c62828; }
+  .btn-undo { background: #FF9800; }
+  .btn-undo:active { background: #E65100; }
   .btn-reset { background: #666; }
+  .btn-download { background: #9C27B0; }
+  .btn-download:active { background: #7B1FA2; }
+  .btn-calibrate { background: #607D8B; }
+  .btn-calibrate:active { background: #455A64; }
 
-  /* ── Letter area ───────────────────────────────────────────────────────── */
   #letterArea {
     flex: 1; display: flex; align-items: center; justify-content: center;
     width: 100%;
   }
   #letter {
     color: #fff; font-family: Arial, Helvetica, sans-serif;
-    font-weight: bold; line-height: 1; transition: none;
+    font-weight: bold; line-height: 1;
   }
-  #placeholder {
-    font-size: 18px; color: #444;
-  }
+  #placeholder { font-size: 18px; color: #444; text-align: center; padding: 20px; }
 
-  /* ── Status bar (bottom) ───────────────────────────────────────────────── */
   #status {
     position: fixed; bottom: 0; left: 0; right: 0;
     display: flex; align-items: center; justify-content: center;
@@ -61,85 +57,134 @@
   }
   .stat { text-align: center; }
   .stat-label { font-size: 11px; color: #666; }
-  .stat-value { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stat-value { font-size: 20px; font-variant-numeric: tabular-nums; }
   .stat-value.timer { color: #FF9800; }
   .stat-value.result { color: #4CAF50; }
   .stat-value.wrong { color: #f44336; }
   .stat-value.idle { color: #444; }
+  .stat-value.size { color: #2196F3; }
 
-  /* ── Readings log (right side) ─────────────────────────────────────────── */
   #log {
-    position: fixed; top: 70px; right: 10px; bottom: 70px;
-    width: 200px; overflow-y: auto; padding: 8px;
+    position: fixed; top: 65px; right: 10px; bottom: 65px;
+    width: 180px; overflow-y: auto; padding: 8px;
     background: rgba(20,20,20,0.9); border-radius: 8px;
-    font-size: 12px; z-index: 5;
+    font-size: 11px; z-index: 5;
     scrollbar-width: thin; scrollbar-color: #444 #111;
   }
-  #log h3 { font-size: 13px; color: #aaa; margin-bottom: 6px; }
-  .log-entry {
-    padding: 4px 0; border-bottom: 1px solid #222; color: #ccc;
-  }
-  .log-entry .correct { color: #4CAF50; }
-  .log-entry .wrong { color: #f44336; }
+  .log-size { color: #2196F3; font-weight: bold; margin-top: 8px; font-size: 12px; }
+  .log-entry { padding: 2px 0; color: #ccc; }
+  .log-entry .c { color: #4CAF50; }
+  .log-entry .w { color: #f44336; }
+  .log-summary { color: #FF9800; font-weight: bold; margin-top: 2px; }
   #log:empty { display: none; }
 
+  #calibrationModal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.95); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  #calibrationModal.active { display: flex; }
+  .modal-box {
+    background: #111; border: 1px solid #444; border-radius: 12px;
+    padding: 30px; max-width: 400px; text-align: center;
+  }
+  .modal-box h2 { margin-bottom: 16px; font-size: 20px; }
+  .modal-box p { margin-bottom: 12px; color: #aaa; font-size: 14px; line-height: 1.5; }
+  .cal-bar { width: 100px; height: 4px; background: #fff; margin: 20px auto; }
+  .modal-box input {
+    width: 80px; padding: 8px; font-size: 16px; text-align: center;
+    border: 1px solid #444; border-radius: 6px; background: #222; color: #fff;
+  }
+  .modal-box button { margin: 8px 4px 0; }
+
+  #summaryModal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.95); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  #summaryModal.active { display: flex; }
+  .sum-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  .sum-table th, .sum-table td {
+    padding: 8px 12px; border-bottom: 1px solid #333; text-align: center; font-size: 14px;
+  }
+  .sum-table th { color: #888; }
+
   @media (max-width: 500px) {
-    #log { width: 140px; font-size: 11px; right: 4px; }
+    #log { width: 130px; font-size: 10px; right: 4px; }
   }
 </style>
 </head>
 <body>
 
-<!-- ── Top controls ─────────────────────────────────────────────────────── -->
 <div id="controls">
-  <label for="sizeSelect">Size (mm):</label>
-  <select id="sizeSelect">
-    <option value="8">8 mm</option>
-    <option value="5">5 mm</option>
-    <option value="3">3 mm</option>
-    <option value="2">2 mm</option>
-    <option value="1.5">1.5 mm</option>
-    <option value="1">1 mm</option>
-  </select>
-  <button class="ctrl-btn btn-show" id="btnShow" onclick="showLetter()">Show Letter</button>
+  <button class="ctrl-btn btn-start" id="btnStart" onclick="startTest()">Start Test</button>
   <button class="ctrl-btn btn-correct" id="btnCorrect" onclick="respond(true)" disabled>Correct</button>
   <button class="ctrl-btn btn-wrong" id="btnWrong" onclick="respond(false)" disabled>Wrong</button>
+  <button class="ctrl-btn btn-undo" id="btnUndo" onclick="undoLast()" disabled>Undo</button>
   <button class="ctrl-btn btn-reset" onclick="resetAll()">Clear</button>
+  <button class="ctrl-btn btn-calibrate" onclick="showCalibration()">Calibrate</button>
+  <button class="ctrl-btn btn-download" id="btnDownload" onclick="downloadCSV()" style="display:none">Download CSV</button>
 </div>
 
-<!-- ── Letter display ──────────────────────────────────────────────────── -->
 <div id="letterArea">
-  <div id="placeholder">Select size, tap "Show Letter"</div>
+  <div id="placeholder">Tap "Start Test" to begin</div>
   <div id="letter"></div>
 </div>
 
-<!-- ── Status bar ──────────────────────────────────────────────────────── -->
 <div id="status">
+  <div class="stat">
+    <div class="stat-label">SIZE</div>
+    <div class="stat-value size" id="sizeDisplay">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">LETTER</div>
+    <div class="stat-value" id="letterCount">—</div>
+  </div>
   <div class="stat">
     <div class="stat-label">REACTION TIME</div>
     <div class="stat-value timer" id="rtDisplay">—</div>
   </div>
   <div class="stat">
-    <div class="stat-label">LAST RESULT</div>
+    <div class="stat-label">LAST</div>
     <div class="stat-value idle" id="lastResult">—</div>
-  </div>
-  <div class="stat">
-    <div class="stat-label">READINGS</div>
-    <div class="stat-value" id="countDisplay">0</div>
   </div>
 </div>
 
-<!-- ── Readings log ────────────────────────────────────────────────────── -->
 <div id="log"></div>
+
+<div id="calibrationModal">
+  <div class="modal-box">
+    <h2>Screen Calibration</h2>
+    <p>Hold a ruler against the white bar below. Adjust the number until it measures exactly <strong>50 mm</strong>.</p>
+    <div class="cal-bar" id="calBar"></div>
+    <p>Measured width (mm):</p>
+    <input type="number" id="calInput" value="50" min="20" max="200" step="1">
+    <br>
+    <button class="ctrl-btn btn-calibrate" onclick="saveCalibration()">Save</button>
+    <button class="ctrl-btn btn-reset" onclick="closeCalibration()">Cancel</button>
+    <p id="calStatus" style="margin-top:12px; font-size:13px;"></p>
+  </div>
+</div>
+
+<div id="summaryModal">
+  <div class="modal-box" style="max-width:500px;">
+    <h2>Test Complete</h2>
+    <table class="sum-table" id="summaryTable"></table>
+    <p style="color:#aaa; font-size:13px;">Review results, then download CSV.</p>
+    <button class="ctrl-btn btn-download" onclick="downloadCSV()">Download CSV</button>
+    <button class="ctrl-btn btn-reset" onclick="closeSummary(); resetAll();">Close</button>
+  </div>
+</div>
 
 <script>
 // ═════════════════════════════════════════════════════════════════════════════
 // CONFIGURATION
 // ═════════════════════════════════════════════════════════════════════════════
 
-const LETTERS = ['H','O','V','Z','D','F','N','C','K','S'];
+const SIZES_MM = [8, 5, 3, 2, 1.5, 1];
+const LETTERS_PER_SIZE = 5;
+const ALL_LETTERS = ['H','O','V','Z','D','F','N','C','K','S'];
 
-// Calibrated pxPerMm (loaded from localStorage, or fallback)
 let pxPerMm = parseFloat(localStorage.getItem('vs_px_per_mm')) || 0;
 if (pxPerMm <= 0) {
   const dpi = window.screen.dpi || (window.devicePixelRatio * 96);
@@ -150,39 +195,56 @@ if (pxPerMm <= 0) {
 // STATE
 // ═════════════════════════════════════════════════════════════════════════════
 
+let testRunning = false;
+let sizeIndex = 0;       // which size (0-5)
+let letterIndex = 0;     // which letter within current size (0-4)
 let timerStart = 0;
 let timerInterval = null;
 let waitingForResponse = false;
-let readings = [];
-let currentSizeMm = 0;
 let currentLetter = '';
+
+// All readings: [{size_mm, letter, correct, rt_ms}, ...]
+let readings = [];
+
+// ═════════════════════════════════════════════════════════════════════════════
+// START
+// ═════════════════════════════════════════════════════════════════════════════
+
+function startTest() {
+  testRunning = true;
+  sizeIndex = 0;
+  letterIndex = 0;
+  readings = [];
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('btnDownload').style.display = 'none';
+  showNextLetter();
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SHOW LETTER
 // ═════════════════════════════════════════════════════════════════════════════
 
-function showLetter() {
-  if (waitingForResponse) {
-    alert('Tap Correct or Wrong for the current letter first.');
-    return;
-  }
+function showNextLetter() {
+  if (!testRunning) return;
 
-  currentSizeMm = parseFloat(document.getElementById('sizeSelect').value);
-  currentLetter = LETTERS[Math.floor(Math.random() * LETTERS.length)];
-
-  const px = pxPerMm * currentSizeMm;
+  const sizeMm = SIZES_MM[sizeIndex];
+  currentLetter = ALL_LETTERS[Math.floor(Math.random() * ALL_LETTERS.length)];
+  const px = pxPerMm * sizeMm;
 
   document.getElementById('placeholder').style.display = 'none';
-  const letterEl = document.getElementById('letter');
-  letterEl.textContent = currentLetter;
-  letterEl.style.fontSize = px + 'px';
+  const el = document.getElementById('letter');
+  el.textContent = currentLetter;
+  el.style.fontSize = px + 'px';
 
-  // Enable response buttons
+  document.getElementById('sizeDisplay').textContent = sizeMm + ' mm';
+  document.getElementById('letterCount').textContent =
+    (sizeIndex * LETTERS_PER_SIZE + letterIndex + 1) + ' / 30';
+
   document.getElementById('btnCorrect').disabled = false;
   document.getElementById('btnWrong').disabled = false;
+  document.getElementById('btnUndo').disabled = readings.length === 0;
   waitingForResponse = true;
 
-  // Reset and start timer
   clearInterval(timerInterval);
   timerStart = performance.now();
   document.getElementById('rtDisplay').textContent = '...';
@@ -204,65 +266,297 @@ function respond(correct) {
   clearInterval(timerInterval);
   const rt = Math.round(performance.now() - timerStart);
 
-  // Show final RT (clean, no accumulation)
   document.getElementById('rtDisplay').textContent = rt + ' ms';
+  const res = document.getElementById('lastResult');
+  res.textContent = correct ? 'CORRECT' : 'WRONG';
+  res.className = 'stat-value ' + (correct ? 'result' : 'wrong');
 
-  // Show result
-  const resultEl = document.getElementById('lastResult');
-  resultEl.textContent = correct ? 'CORRECT' : 'WRONG';
-  resultEl.className = 'stat-value ' + (correct ? 'result' : 'wrong');
-
-  // Disable response buttons
   document.getElementById('btnCorrect').disabled = true;
   document.getElementById('btnWrong').disabled = true;
   waitingForResponse = false;
 
-  // Log reading
   readings.push({
-    size_mm: currentSizeMm,
+    size_mm: SIZES_MM[sizeIndex],
     letter: currentLetter,
     correct: correct,
     rt_ms: rt,
   });
-  document.getElementById('countDisplay').textContent = readings.length;
 
-  // Add to log panel
+  document.getElementById('btnUndo').disabled = false;
+
+  // Log entry
   const log = document.getElementById('log');
   const entry = document.createElement('div');
   entry.className = 'log-entry';
   entry.innerHTML =
-    `<strong>${currentSizeMm}mm</strong> ${currentLetter} — ` +
-    `<span class="${correct ? 'correct' : 'wrong'}">${correct ? '✓' : '✗'}</span> ` +
-    `${rt} ms`;
+    `<span class="${correct ? 'c' : 'w'}">${correct ? '✓' : '✗'}</span> ` +
+    `${currentLetter} — ${rt} ms`;
   log.insertBefore(entry, log.firstChild);
 
-  // Clear letter after short pause
+  // Advance after brief pause
   setTimeout(() => {
     document.getElementById('letter').textContent = '';
-    document.getElementById('placeholder').style.display = '';
-    document.getElementById('rtDisplay').textContent = '—';
-    document.getElementById('rtDisplay').className = 'stat-value idle';
-  }, 600);
+    letterIndex++;
+
+    if (letterIndex >= LETTERS_PER_SIZE) {
+      finishSize();
+    } else {
+      showNextLetter();
+    }
+  }, 400);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// CLEAR
+// FINISH SIZE — log summary, advance to next size
+// ═════════════════════════════════════════════════════════════════════════════
+
+function finishSize() {
+  const sizeMm = SIZES_MM[sizeIndex];
+  const start = sizeIndex * LETTERS_PER_SIZE;
+  const slice = readings.slice(start, start + LETTERS_PER_SIZE);
+  const correctCount = slice.filter(r => r.correct).length;
+  const avgRt = Math.round(slice.reduce((s, r) => s + r.rt_ms, 0) / slice.length);
+
+  const log = document.getElementById('log');
+  const summary = document.createElement('div');
+  summary.className = 'log-summary';
+  summary.textContent = `${sizeMm}mm: ${correctCount}/${LETTERS_PER_SIZE} correct, avg ${avgRt} ms`;
+  log.insertBefore(summary, log.firstChild);
+
+  letterIndex = 0;
+  sizeIndex++;
+
+  if (sizeIndex >= SIZES_MM.length) {
+    finishTest();
+  } else {
+    showNextLetter();
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// FINISH TEST
+// ═════════════════════════════════════════════════════════════════════════════
+
+function finishTest() {
+  testRunning = false;
+  clearInterval(timerInterval);
+
+  document.getElementById('placeholder').style.display = '';
+  document.getElementById('btnCorrect').disabled = true;
+  document.getElementById('btnWrong').disabled = true;
+  document.getElementById('btnUndo').disabled = true;
+  document.getElementById('rtDisplay').textContent = '—';
+  document.getElementById('rtDisplay').className = 'stat-value idle';
+  document.getElementById('lastResult').textContent = 'DONE';
+  document.getElementById('lastResult').className = 'stat-value result';
+  document.getElementById('sizeDisplay').textContent = '—';
+  document.getElementById('letterCount').textContent = '—';
+
+  // Build summary table
+  const table = document.getElementById('summaryTable');
+  let html = '<tr><th>Size</th><th>Correct</th><th>Avg RT (ms)</th></tr>';
+  for (let i = 0; i < SIZES_MM.length; i++) {
+    const start = i * LETTERS_PER_SIZE;
+    const slice = readings.slice(start, start + LETTERS_PER_SIZE);
+    const cc = slice.filter(r => r.correct).length;
+    const avg = slice.length > 0
+      ? Math.round(slice.reduce((s, r) => s + r.rt_ms, 0) / slice.length) : '—';
+    html += `<tr><td>${SIZES_MM[i]} mm</td><td>${cc}/${LETTERS_PER_SIZE}</td><td>${avg}</td></tr>`;
+  }
+  table.innerHTML = html;
+
+  document.getElementById('btnDownload').style.display = '';
+  document.getElementById('summaryModal').classList.add('active');
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// UNDO — remove last reading, go back one step
+// ═════════════════════════════════════════════════════════════════════════════
+
+function undoLast() {
+  if (readings.length === 0 || waitingForResponse) return;
+
+  readings.pop();
+
+  // Recalculate position
+  const total = readings.length;
+  sizeIndex = Math.floor(total / LETTERS_PER_SIZE);
+  letterIndex = total % LETTERS_PER_SIZE;
+
+  // If we undid the last letter of a size, the size summary log entry is still there — remove it
+  // (simplistic: just rebuild log from readings)
+  rebuildLog();
+
+  document.getElementById('btnUndo').disabled = readings.length === 0;
+  document.getElementById('lastResult').textContent = '—';
+  document.getElementById('lastResult').className = 'stat-value idle';
+
+  if (testRunning) showNextLetter();
+}
+
+function rebuildLog() {
+  const log = document.getElementById('log');
+  log.innerHTML = '';
+  // Group by size, show summaries
+  let currentSize = null;
+  let sizeReadings = [];
+  for (const r of readings) {
+    if (r.size_mm !== currentSize) {
+      if (currentSize !== null) {
+        addSizeSummaryToLog(log, currentSize, sizeReadings);
+      }
+      currentSize = r.size_mm;
+      sizeReadings = [];
+    }
+    sizeReadings.push(r);
+  }
+  if (currentSize !== null) {
+    addSizeSummaryToLog(log, currentSize, sizeReadings);
+  }
+  // Add individual entries in reverse
+  for (let i = readings.length - 1; i >= 0; i--) {
+    const r = readings[i];
+    const entry = document.createElement('div');
+    entry.className = 'log-entry';
+    entry.innerHTML =
+      `<span class="${r.correct ? 'c' : 'w'}">${r.correct ? '✓' : '✗'}</span> ` +
+      `${r.letter} — ${r.rt_ms} ms`;
+    log.insertBefore(entry, log.firstChild);
+  }
+}
+
+function addSizeSummaryToLog(log, sizeMm, slice) {
+  const cc = slice.filter(r => r.correct).length;
+  const avg = Math.round(slice.reduce((s, r) => s + r.rt_ms, 0) / slice.length);
+  const el = document.createElement('div');
+  el.className = 'log-summary';
+  el.textContent = `${sizeMm}mm: ${cc}/${slice.length} correct, avg ${avg} ms`;
+  log.insertBefore(el, log.firstChild);
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// CSV DOWNLOAD
+// ═════════════════════════════════════════════════════════════════════════════
+
+function downloadCSV() {
+  // Compute aggregated values from readings
+  const sizeData = {};
+  for (const r of readings) {
+    if (!sizeData[r.size_mm]) sizeData[r.size_mm] = { correct: 0, total: 0, rts: [] };
+    sizeData[r.size_mm].total++;
+    if (r.correct) sizeData[r.size_mm].correct++;
+    sizeData[r.size_mm].rts.push(r.rt_ms);
+  }
+
+  const rtCols = [];
+  const correctCols = [];
+  for (const size of SIZES_MM) {
+    const d = sizeData[size];
+    if (d && d.rts.length > 0) {
+      rtCols.push(Math.round(d.rts.reduce((a, b) => a + b, 0) / d.rts.length));
+      correctCols.push(d.correct >= 3 ? 1 : 0);  // binary: pass if ≥3/5
+    } else {
+      rtCols.push('');
+      correctCols.push('');
+    }
+  }
+
+  const totalCorrect = readings.filter(r => r.correct).length;
+  const totalLetters = readings.length;
+  const nearAccuracy = totalLetters > 0 ? (totalCorrect / totalLetters) : '';
+  const avgRt = totalLetters > 0
+    ? Math.round(readings.reduce((s, r) => s + r.rt_ms, 0) / totalLetters) : '';
+
+  // Find smallest size with ≥3/5 correct
+  let minFontStep = '';
+  for (let i = SIZES_MM.length - 1; i >= 0; i--) {
+    const d = sizeData[SIZES_MM[i]];
+    if (d && d.correct >= 3) {
+      minFontStep = i + 1;  // 1-indexed step
+      break;
+    }
+  }
+
+  const cols = [
+    'participant_id', 'age', 'gender', 'sphere_od', 'sphere_os',
+    'near_accuracy', 'near_response_time_ms', 'near_min_font_px',
+    'rt_size_1', 'rt_size_2', 'rt_size_3', 'rt_size_4', 'rt_size_5', 'rt_size_6',
+    'correct_size_1', 'correct_size_2', 'correct_size_3',
+    'correct_size_4', 'correct_size_5', 'correct_size_6',
+    'letter_set', 'notes'
+  ];
+
+  const vals = [
+    '', '', '', '', '',
+    typeof nearAccuracy === 'number' ? nearAccuracy.toFixed(4) : nearAccuracy,
+    avgRt, minFontStep,
+    ...rtCols, ...correctCols,
+    '', ''
+  ];
+
+  const csv = cols.join(',') + '\n' + vals.join(',') + '\n';
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'participant_results.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// CALIBRATION
+// ═════════════════════════════════════════════════════════════════════════════
+
+function showCalibration() {
+  document.getElementById('calibrationModal').classList.add('active');
+  const saved = localStorage.getItem('vs_px_per_mm');
+  document.getElementById('calStatus').textContent =
+    saved ? `Current: ${parseFloat(saved).toFixed(1)} px/mm` : 'No calibration saved';
+}
+function closeCalibration() {
+  document.getElementById('calibrationModal').classList.remove('active');
+}
+function saveCalibration() {
+  const barPx = document.getElementById('calBar').offsetWidth;
+  const measuredMm = parseFloat(document.getElementById('calInput').value);
+  if (!measuredMm || measuredMm <= 0) return;
+  pxPerMm = barPx / measuredMm;
+  localStorage.setItem('vs_px_per_mm', pxPerMm.toFixed(4));
+  document.getElementById('calStatus').textContent =
+    `Saved: ${pxPerMm.toFixed(1)} px/mm`;
+  setTimeout(closeCalibration, 1000);
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// CLEAR / CLOSE
 // ═════════════════════════════════════════════════════════════════════════════
 
 function resetAll() {
+  testRunning = false;
   clearInterval(timerInterval);
   waitingForResponse = false;
   readings = [];
+  sizeIndex = 0;
+  letterIndex = 0;
   document.getElementById('letter').textContent = '';
   document.getElementById('placeholder').style.display = '';
   document.getElementById('btnCorrect').disabled = true;
   document.getElementById('btnWrong').disabled = true;
+  document.getElementById('btnUndo').disabled = true;
+  document.getElementById('btnDownload').style.display = 'none';
   document.getElementById('rtDisplay').textContent = '—';
   document.getElementById('rtDisplay').className = 'stat-value idle';
   document.getElementById('lastResult').textContent = '—';
   document.getElementById('lastResult').className = 'stat-value idle';
-  document.getElementById('countDisplay').textContent = '0';
+  document.getElementById('sizeDisplay').textContent = '—';
+  document.getElementById('letterCount').textContent = '—';
   document.getElementById('log').innerHTML = '';
+  document.getElementById('summaryModal').classList.remove('active');
+}
+
+function closeSummary() {
+  document.getElementById('summaryModal').classList.remove('active');
 }
 </script>
 </body>

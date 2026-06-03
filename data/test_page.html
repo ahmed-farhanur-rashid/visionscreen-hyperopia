@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>VisionScreen — Letter Display Tool</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000; color: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+    height: 100vh; width: 100vw;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  /* ── Controls (top) ────────────────────────────────────────────────────── */
+  #controls {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: center;
+    gap: 12px; padding: 14px; background: rgba(0,0,0,0.85);
+    z-index: 10; flex-wrap: wrap;
+  }
+  #controls label { font-size: 14px; color: #aaa; }
+  #controls select {
+    padding: 8px; font-size: 16px; border: 1px solid #444;
+    border-radius: 6px; background: #111; color: #fff;
+  }
+  .ctrl-btn {
+    padding: 10px 20px; font-size: 15px; border: none;
+    border-radius: 8px; color: #fff; cursor: pointer;
+  }
+  .btn-show { background: #2196F3; }
+  .btn-show:active { background: #1565C0; }
+  .btn-correct { background: #4CAF50; }
+  .btn-correct:active { background: #2E7D32; }
+  .btn-wrong { background: #f44336; }
+  .btn-wrong:active { background: #c62828; }
+  .btn-reset { background: #666; }
+
+  /* ── Letter area ───────────────────────────────────────────────────────── */
+  #letterArea {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    width: 100%;
+  }
+  #letter {
+    color: #fff; font-family: Arial, Helvetica, sans-serif;
+    font-weight: bold; line-height: 1; transition: none;
+  }
+  #placeholder {
+    font-size: 18px; color: #444;
+  }
+
+  /* ── Status bar (bottom) ───────────────────────────────────────────────── */
+  #status {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: center;
+    gap: 20px; padding: 14px; background: rgba(0,0,0,0.85);
+    z-index: 10; flex-wrap: wrap;
+  }
+  .stat { text-align: center; }
+  .stat-label { font-size: 11px; color: #666; }
+  .stat-value { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stat-value.timer { color: #FF9800; }
+  .stat-value.result { color: #4CAF50; }
+  .stat-value.wrong { color: #f44336; }
+  .stat-value.idle { color: #444; }
+
+  /* ── Readings log (right side) ─────────────────────────────────────────── */
+  #log {
+    position: fixed; top: 70px; right: 10px; bottom: 70px;
+    width: 200px; overflow-y: auto; padding: 8px;
+    background: rgba(20,20,20,0.9); border-radius: 8px;
+    font-size: 12px; z-index: 5;
+    scrollbar-width: thin; scrollbar-color: #444 #111;
+  }
+  #log h3 { font-size: 13px; color: #aaa; margin-bottom: 6px; }
+  .log-entry {
+    padding: 4px 0; border-bottom: 1px solid #222; color: #ccc;
+  }
+  .log-entry .correct { color: #4CAF50; }
+  .log-entry .wrong { color: #f44336; }
+  #log:empty { display: none; }
+
+  @media (max-width: 500px) {
+    #log { width: 140px; font-size: 11px; right: 4px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Top controls ─────────────────────────────────────────────────────── -->
+<div id="controls">
+  <label for="sizeSelect">Size (mm):</label>
+  <select id="sizeSelect">
+    <option value="8">8 mm</option>
+    <option value="5">5 mm</option>
+    <option value="3">3 mm</option>
+    <option value="2">2 mm</option>
+    <option value="1.5">1.5 mm</option>
+    <option value="1">1 mm</option>
+  </select>
+  <button class="ctrl-btn btn-show" id="btnShow" onclick="showLetter()">Show Letter</button>
+  <button class="ctrl-btn btn-correct" id="btnCorrect" onclick="respond(true)" disabled>Correct</button>
+  <button class="ctrl-btn btn-wrong" id="btnWrong" onclick="respond(false)" disabled>Wrong</button>
+  <button class="ctrl-btn btn-reset" onclick="resetAll()">Clear</button>
+</div>
+
+<!-- ── Letter display ──────────────────────────────────────────────────── -->
+<div id="letterArea">
+  <div id="placeholder">Select size, tap "Show Letter"</div>
+  <div id="letter"></div>
+</div>
+
+<!-- ── Status bar ──────────────────────────────────────────────────────── -->
+<div id="status">
+  <div class="stat">
+    <div class="stat-label">REACTION TIME</div>
+    <div class="stat-value timer" id="rtDisplay">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">LAST RESULT</div>
+    <div class="stat-value idle" id="lastResult">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">READINGS</div>
+    <div class="stat-value" id="countDisplay">0</div>
+  </div>
+</div>
+
+<!-- ── Readings log ────────────────────────────────────────────────────── -->
+<div id="log"></div>
+
+<script>
+// ═════════════════════════════════════════════════════════════════════════════
+// CONFIGURATION
+// ═════════════════════════════════════════════════════════════════════════════
+
+const LETTERS = ['H','O','V','Z','D','F','N','C','K','S'];
+
+// Calibrated pxPerMm (loaded from localStorage, or fallback)
+let pxPerMm = parseFloat(localStorage.getItem('vs_px_per_mm')) || 0;
+if (pxPerMm <= 0) {
+  const dpi = window.screen.dpi || (window.devicePixelRatio * 96);
+  pxPerMm = dpi / 25.4;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// STATE
+// ═════════════════════════════════════════════════════════════════════════════
+
+let timerStart = 0;
+let timerInterval = null;
+let waitingForResponse = false;
+let readings = [];
+let currentSizeMm = 0;
+let currentLetter = '';
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SHOW LETTER
+// ═════════════════════════════════════════════════════════════════════════════
+
+function showLetter() {
+  if (waitingForResponse) {
+    alert('Tap Correct or Wrong for the current letter first.');
+    return;
+  }
+
+  currentSizeMm = parseFloat(document.getElementById('sizeSelect').value);
+  currentLetter = LETTERS[Math.floor(Math.random() * LETTERS.length)];
+
+  const px = pxPerMm * currentSizeMm;
+
+  document.getElementById('placeholder').style.display = 'none';
+  const letterEl = document.getElementById('letter');
+  letterEl.textContent = currentLetter;
+  letterEl.style.fontSize = px + 'px';
+
+  // Enable response buttons
+  document.getElementById('btnCorrect').disabled = false;
+  document.getElementById('btnWrong').disabled = false;
+  waitingForResponse = true;
+
+  // Reset and start timer
+  clearInterval(timerInterval);
+  timerStart = performance.now();
+  document.getElementById('rtDisplay').textContent = '...';
+  document.getElementById('rtDisplay').className = 'stat-value timer';
+
+  timerInterval = setInterval(() => {
+    document.getElementById('rtDisplay').textContent =
+      Math.round(performance.now() - timerStart) + ' ms';
+  }, 10);
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// RESPOND
+// ═════════════════════════════════════════════════════════════════════════════
+
+function respond(correct) {
+  if (!waitingForResponse) return;
+
+  clearInterval(timerInterval);
+  const rt = Math.round(performance.now() - timerStart);
+
+  // Show final RT (clean, no accumulation)
+  document.getElementById('rtDisplay').textContent = rt + ' ms';
+
+  // Show result
+  const resultEl = document.getElementById('lastResult');
+  resultEl.textContent = correct ? 'CORRECT' : 'WRONG';
+  resultEl.className = 'stat-value ' + (correct ? 'result' : 'wrong');
+
+  // Disable response buttons
+  document.getElementById('btnCorrect').disabled = true;
+  document.getElementById('btnWrong').disabled = true;
+  waitingForResponse = false;
+
+  // Log reading
+  readings.push({
+    size_mm: currentSizeMm,
+    letter: currentLetter,
+    correct: correct,
+    rt_ms: rt,
+  });
+  document.getElementById('countDisplay').textContent = readings.length;
+
+  // Add to log panel
+  const log = document.getElementById('log');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML =
+    `<strong>${currentSizeMm}mm</strong> ${currentLetter} — ` +
+    `<span class="${correct ? 'correct' : 'wrong'}">${correct ? '✓' : '✗'}</span> ` +
+    `${rt} ms`;
+  log.insertBefore(entry, log.firstChild);
+
+  // Clear letter after short pause
+  setTimeout(() => {
+    document.getElementById('letter').textContent = '';
+    document.getElementById('placeholder').style.display = '';
+    document.getElementById('rtDisplay').textContent = '—';
+    document.getElementById('rtDisplay').className = 'stat-value idle';
+  }, 600);
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// CLEAR
+// ═════════════════════════════════════════════════════════════════════════════
+
+function resetAll() {
+  clearInterval(timerInterval);
+  waitingForResponse = false;
+  readings = [];
+  document.getElementById('letter').textContent = '';
+  document.getElementById('placeholder').style.display = '';
+  document.getElementById('btnCorrect').disabled = true;
+  document.getElementById('btnWrong').disabled = true;
+  document.getElementById('rtDisplay').textContent = '—';
+  document.getElementById('rtDisplay').className = 'stat-value idle';
+  document.getElementById('lastResult').textContent = '—';
+  document.getElementById('lastResult').className = 'stat-value idle';
+  document.getElementById('countDisplay').textContent = '0';
+  document.getElementById('log').innerHTML = '';
+}
+</script>
+</body>
+</html>

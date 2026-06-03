@@ -34,5 +34,6 @@ Thumbs.db
 #results/*.csv
 #figures/*.png
 
-# Folders
+# Misc
 docs/
+conversations.json

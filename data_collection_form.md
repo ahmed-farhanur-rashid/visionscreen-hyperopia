@@ -23,7 +23,6 @@
 | **3 mm** | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms |
 | **2 mm** | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms |
 | **1.5 mm** | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms |
-| **1 mm** | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms | ☐ Y ☐ N ___ms |
 
 ---
 
@@ -35,10 +34,10 @@
 
 ## Letter Sets
 
-| Set | 8mm | 5mm | 3mm | 2mm | 1.5mm | 1mm |
-|-----|-----|-----|-----|-----|-------|-----|
-| A | H O V Z D | N C K S H | V Z D F N | K S H O V | D F N C K | F N C K S |
-| B | N C K S H | V Z D F N | K S H O V | D F N C K | H O V Z D | O V Z D F |
-| C | V Z D F N | K S H O V | D F N C K | H O V Z D | N C K S H | C K S H O |
-| D | K S H O V | D F N C K | H O V Z D | N C K S H | V Z D F N | Z D F N C |
-| E | D F N C K | H O V Z D | N C K S H | V Z D F N | K S H O V | S H O V Z |
+| Set | 8mm | 5mm | 3mm | 2mm | 1.5mm |
+|-----|-----|-----|-----|-----|-------|
+| A | H O V Z D | N C K S H | V Z D F N | K S H O V | D F N C K |
+| B | N C K S H | V Z D F N | K S H O V | D F N C K | H O V Z D |
+| C | V Z D F N | K S H O V | D F N C K | H O V Z D | N C K S H |
+| D | K S H O V | D F N C K | H O V Z D | N C K S H | V Z D F N |
+| E | D F N C K | H O V Z D | N C K S H | V Z D F N | K S H O V |

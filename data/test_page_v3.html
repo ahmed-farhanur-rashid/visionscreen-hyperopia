@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>VisionScreen Pro — v3 Dual-Distance</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000; color: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+    height: 100vh; width: 100vw;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  /* ── TOP BAR ── */
+  #controls {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 10px 12px; background: rgba(0,0,0,0.88);
+    z-index: 10; flex-wrap: wrap;
+  }
+  .ctrl-btn {
+    padding: 10px 16px; font-size: 15px; border: none;
+    border-radius: 8px; color: #fff; cursor: pointer; touch-action: manipulation;
+  }
+  .btn-start    { background: #2196F3; }
+  .btn-correct  { background: #4CAF50; }
+  .btn-wrong    { background: #f44336; }
+  .btn-undo     { background: #FF9800; }
+  .btn-neutral  { background: #555; }
+  .btn-purple   { background: #9C27B0; }
+  .btn-slate    { background: #607D8B; }
+  .ctrl-btn:active { filter: brightness(0.8); }
+  .ctrl-btn:disabled { opacity: 0.35; pointer-events: none; }
+
+  /* ── LETTER AREA ── */
+  #letterArea {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    width: 100%; padding-top: 60px; padding-bottom: 70px;
+  }
+  #letter {
+    color: #fff; font-family: Arial, Helvetica, sans-serif;
+    font-weight: bold; line-height: 1;
+  }
+  #placeholder { font-size: 18px; color: #444; text-align: center; padding: 20px; line-height: 1.7; }
+
+  /* ── BOTTOM BAR ── */
+  #status {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: center;
+    gap: 12px; padding: 10px 12px; background: rgba(0,0,0,0.88);
+    z-index: 10; flex-wrap: wrap;
+  }
+  .stat { text-align: center; min-width: 36px; }
+  .stat-label { font-size: 10px; color: #555; }
+  .stat-value { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .col-orange { color: #FF9800; }
+  .col-green  { color: #4CAF50; }
+  .col-red    { color: #f44336; }
+  .col-blue   { color: #2196F3; }
+  .col-yellow { color: #FFEB3B; }
+  .col-dim    { color: #444; }
+
+  /* ── SIDE LOG ── */
+  #log {
+    position: fixed; top: 60px; right: 8px; bottom: 68px;
+    width: 160px; overflow-y: auto; padding: 8px;
+    background: rgba(18,18,18,0.92); border-radius: 8px;
+    font-size: 11px; z-index: 5;
+    scrollbar-width: thin; scrollbar-color: #444 #111;
+  }
+  .log-entry { padding: 2px 0; color: #bbb; }
+  .log-entry .c { color: #4CAF50; }
+  .log-entry .w { color: #f44336; }
+  .log-summary { color: #FF9800; font-weight: bold; margin: 4px 0 2px; font-size: 12px; }
+  .log-divider { border-top: 1px solid #333; margin: 6px 0; }
+
+  /* ── SHARED MODAL BASE ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.96); z-index: 100;
+    align-items: center; justify-content: center;
+    flex-direction: column; padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box {
+    background: #111; border: 1px solid #333; border-radius: 14px;
+    padding: 28px 22px; width: 100%; max-width: 480px; text-align: center;
+  }
+  .modal-box h2 { margin-bottom: 14px; font-size: 22px; }
+  .modal-box p  { color: #aaa; font-size: 15px; line-height: 1.6; margin-bottom: 10px; }
+
+  /* ── DISTANCE PICKER MODAL ── */
+  .dist-option {
+    display: block; width: 100%; padding: 20px; margin: 8px 0;
+    font-size: 20px; border: 2px solid #333; border-radius: 12px;
+    background: #1a1a1a; color: #fff; cursor: pointer; transition: border-color 0.2s;
+  }
+  .dist-option:hover { border-color: #2196F3; }
+  .dist-option .sub { display: block; font-size: 13px; color: #666; margin-top: 6px; }
+
+  /* ── BETWEEN-SIZE PAUSE MODAL ── */
+  #pauseModal .result-row {
+    display: flex; justify-content: space-around;
+    margin: 20px 0 24px; gap: 12px;
+  }
+  .result-pill {
+    flex: 1; padding: 14px 8px; border-radius: 10px;
+    background: #1a1a1a; border: 1px solid #333;
+  }
+  .result-pill .pill-label { font-size: 12px; color: #666; margin-bottom: 4px; }
+  .result-pill .pill-value { font-size: 24px; font-weight: bold; }
+  .pill-pass  { border-color: #4CAF50; }
+  .pill-fail  { border-color: #f44336; }
+  .pill-value.green { color: #4CAF50; }
+  .pill-value.red   { color: #f44336; }
+  .pill-value.orange{ color: #FF9800; }
+
+  /* ── BLUR SECTION ── */
+  .blur-row { display: flex; gap: 12px; justify-content: center; margin: 16px 0 20px; }
+  .blur-btn { flex: 1; padding: 14px 10px; font-size: 17px; border-radius: 10px; border: 2px solid transparent; transition: all 0.15s; }
+  .blur-btn.selected { border-color: #fff; }
+  .blur-btn.dimmed { opacity: 0.35; }
+
+  #pauseModal .btn-row { display: flex; gap: 12px; justify-content: center; margin-top: 4px; }
+  #pauseModal .btn-row .ctrl-btn { flex: 1; padding: 16px 10px; font-size: 16px; }
+
+  /* ── DISTANCE TRANSITION MODAL ── */
+  .transition-sizes {
+    display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0;
+  }
+  .transition-sizes .size-chip {
+    padding: 6px 12px; border-radius: 6px; background: #1a1a1a; border: 1px solid #333; font-size: 14px;
+  }
+
+  /* ── CALIBRATION MODAL ── */
+  #calBar {
+    height: 6px; background: #fff; border-radius: 3px;
+    margin: 22px auto 6px;
+  }
+  #calBarLabel { font-size: 13px; color: #777; margin-bottom: 18px; }
+  #calSlider {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 10px; border-radius: 5px;
+    background: #2a2a2a; outline: none; margin: 6px 0 18px;
+  }
+  #calSlider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 42px; height: 42px; border-radius: 50%;
+    background: #2196F3; cursor: pointer; border: 3px solid #fff;
+  }
+  #calSlider::-moz-range-thumb {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: #2196F3; cursor: pointer; border: 3px solid #fff;
+  }
+  .cal-status { font-size: 14px; color: #4CAF50; min-height: 22px; margin-top: 10px; }
+
+  /* ── SUMMARY MODAL ── */
+  .sum-table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+  .sum-table th, .sum-table td {
+    padding: 8px 10px; border-bottom: 1px solid #222;
+    text-align: center; font-size: 14px;
+  }
+  .sum-table th { color: #666; font-size: 12px; }
+  .sum-table .pass-cell { color: #4CAF50; }
+  .sum-table .fail-cell { color: #f44336; }
+  .sum-section-header { color: #FF9800; font-size: 15px; padding: 14px 0 4px !important; border-bottom: none !important; }
+  .sum-section-header.far { color: #2196F3; }
+
+  @media (max-width: 480px) {
+    #log { width: 120px; font-size: 10px; }
+    .ctrl-btn { padding: 9px 11px; font-size: 14px; }
+    .stat { min-width: 28px; }
+    .stat-value { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── TOP CONTROLS ─────────────────────────────────────────────────────── -->
+<div id="controls">
+  <label for="setSelect" style="font-size:13px;color:#666;">Set:</label>
+  <select id="setSelect" style="padding:6px 8px;font-size:14px;border:1px solid #333;border-radius:6px;background:#111;color:#fff;">
+    <option value="0">A</option>
+    <option value="1">B</option>
+    <option value="2">C</option>
+    <option value="3">D</option>
+    <option value="4">E</option>
+  </select>
+  <button class="ctrl-btn btn-start"   id="btnStart"   onclick="startTest()">▶ Start</button>
+  <button class="ctrl-btn btn-correct" id="btnCorrect" onclick="respond(true)"  disabled>✓ Correct</button>
+  <button class="ctrl-btn btn-wrong"   id="btnWrong"   onclick="respond(false)" disabled>✗ Wrong</button>
+  <button class="ctrl-btn btn-undo"    id="btnUndo"    onclick="undoLast()"     disabled>↩ Undo</button>
+  <button class="ctrl-btn btn-neutral" onclick="resetAll()">⊗ Clear</button>
+  <button class="ctrl-btn btn-slate"   onclick="showCalibration()">📏 Calibrate</button>
+  <span id="calWarning" style="font-size:12px;color:#FF9800;display:none;">⚠ Not calibrated</span>
+  <button class="ctrl-btn btn-purple"  id="btnDownload" onclick="downloadCSV()" style="display:none">⬇ CSV</button>
+</div>
+
+<!-- ── LETTER DISPLAY ────────────────────────────────────────────────────── -->
+<div id="letterArea">
+  <div id="placeholder">Select test order, choose a letter set, then tap ▶ Start</div>
+  <div id="letter"></div>
+</div>
+
+<!-- ── BOTTOM STATUS ─────────────────────────────────────────────────────── -->
+<div id="status">
+  <div class="stat">
+    <div class="stat-label">DIST</div>
+    <div class="stat-value col-yellow" id="distDisplay">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">TEST</div>
+    <div class="stat-value col-blue" id="testDisplay">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">LETTER</div>
+    <div class="stat-value" id="letterCount">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">TIME</div>
+    <div class="stat-value col-orange" id="rtDisplay">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">LAST</div>
+    <div class="stat-value col-dim" id="lastResult">—</div>
+  </div>
+</div>
+
+<!-- ── SIDE LOG ──────────────────────────────────────────────────────────── -->
+<div id="log"></div>
+
+<!-- ── DISTANCE PICKER MODAL ─────────────────────────────────────────────── -->
+<div id="distPickerModal" class="modal-overlay active">
+  <div class="modal-box">
+    <h2>Select Test Order</h2>
+    <p style="color:#888;">Run both distances. Pick which to do first.</p>
+    <button class="dist-option" onclick="selectOrder(true)">
+      ① 40 cm → ② 80 cm
+      <span class="sub">Near test first (hyperopia), then far test (myopia)</span>
+    </button>
+    <button class="dist-option" onclick="selectOrder(false)">
+      ① 80 cm → ② 40 cm
+      <span class="sub">Far test first (myopia), then near test (hyperopia)</span>
+    </button>
+  </div>
+</div>
+
+<!-- ── BETWEEN-SIZE PAUSE MODAL ─────────────────────────────────────────── -->
+<div id="pauseModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2 id="pauseTitle">Test 1 Complete</h2>
+    <p id="pauseSubtitle" style="color:#555;font-size:14px;"></p>
+
+    <div class="result-row">
+      <div class="result-pill" id="pausePillCorrect">
+        <div class="pill-label">CORRECT</div>
+        <div class="pill-value" id="pauseCorrectVal">—</div>
+      </div>
+      <div class="result-pill" id="pausePillRt">
+        <div class="pill-label">AVG TIME</div>
+        <div class="pill-value orange" id="pauseRtVal">—</div>
+      </div>
+    </div>
+
+    <!-- Blur question -->
+    <div id="blurSection" style="margin-top:4px;">
+      <p style="color:#aaa;font-size:15px;margin-bottom:8px;">Were those letters blurry?</p>
+      <div class="blur-row">
+        <button class="ctrl-btn btn-correct blur-btn" id="btnBlurClear" onclick="answerBlur(0)">Clear</button>
+        <button class="ctrl-btn btn-wrong blur-btn"   id="btnBlurBlurry" onclick="answerBlur(1)">Blurry</button>
+      </div>
+    </div>
+
+    <!-- Actions (hidden until blur answered) -->
+    <div id="pauseActions" style="display:none;">
+      <div class="btn-row">
+        <button class="ctrl-btn btn-neutral" onclick="retakeCurrentSize()">↩ Retake this test</button>
+        <button class="ctrl-btn btn-start"   id="btnContinue" onclick="continueToNext()">Next test →</button>
+      </div>
+      <p id="pauseNextLabel" style="margin-top:14px;font-size:13px;color:#555;"></p>
+    </div>
+  </div>
+</div>
+
+<!-- ── DISTANCE TRANSITION MODAL ─────────────────────────────────────────── -->
+<div id="distTransitionModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2 id="transitionTitle">Distance Complete</h2>
+    <p id="transitionMsg" style="font-size:16px;line-height:1.6;"></p>
+    <div id="transitionSizes" class="transition-sizes"></div>
+    <div id="transitionSetInfo" style="font-size:15px;color:#FF9800;margin:12px 0;"></div>
+    <button class="ctrl-btn btn-start" id="btnStartNext" onclick="startNextDistance()" style="padding:14px 28px;font-size:17px;margin-top:12px;">
+      Start Next Test →
+    </button>
+  </div>
+</div>
+
+<!-- ── CALIBRATION MODAL ─────────────────────────────────────────────────── -->
+<div id="calibrationModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2>📏 Calibrate Screen</h2>
+    <p>Drag the slider until the white bar is exactly <strong>50 mm</strong>.<br>Hold a physical ruler against the screen to check.</p>
+    <div id="calBar"></div>
+    <div id="calBarLabel">—</div>
+    <input type="range" id="calSlider" min="50" max="600" step="1" value="200"
+           oninput="updateCalBar(this.value)">
+    <p style="font-size:13px;color:#555;">◀ shrink &nbsp;&nbsp; grow ▶</p>
+    <button class="ctrl-btn btn-start"   onclick="saveCalibration()" style="padding:13px 28px;font-size:16px;margin-top:6px;">✓ Save</button>
+    <button class="ctrl-btn btn-neutral" onclick="closeCalibration()" style="padding:12px 20px;margin-top:6px;">Cancel</button>
+    <div class="cal-status" id="calStatus"></div>
+  </div>
+</div>
+
+<!-- ── SUMMARY MODAL ─────────────────────────────────────────────────────── -->
+<div id="summaryModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:540px;">
+    <h2>✓ All Tests Complete</h2>
+    <table class="sum-table" id="summaryTable"></table>
+    <p style="font-size:13px;">Fill in participant info, then download CSV.</p>
+    <button class="ctrl-btn btn-purple" onclick="downloadCSV()" style="padding:13px 24px;font-size:16px;">⬇ Download CSV</button>
+    <button class="ctrl-btn btn-neutral" onclick="closeSummary();resetAll();" style="padding:12px 18px;margin-top:8px;">Close &amp; Clear</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════════════
+
+const NEAR_MM = [8, 5, 3, 2, 1.5];
+const FAR_MM  = [16, 10, 6, 4, 3];
+const LETTERS_PER_SIZE = 5;
+
+function getSizes(dist) {
+  return dist === 'near' ? NEAR_MM : FAR_MM;
+}
+
+function getDistLabel(dist) {
+  return dist === 'near' ? '40 cm' : '80 cm';
+}
+
+const LETTER_SETS = [
+  // Set A — [sizeIndex][letterIndex]
+  [['H','O','V','Z','D'], ['N','C','K','S','H'], ['V','Z','D','F','N'], ['K','S','H','O','V'], ['D','F','N','C','K']],
+  // Set B
+  [['N','C','K','S','H'], ['V','Z','D','F','N'], ['K','S','H','O','V'], ['D','F','N','C','K'], ['H','O','V','Z','D']],
+  // Set C
+  [['V','Z','D','F','N'], ['K','S','H','O','V'], ['D','F','N','C','K'], ['H','O','V','Z','D'], ['N','C','K','S','H']],
+  // Set D
+  [['K','S','H','O','V'], ['D','F','N','C','K'], ['H','O','V','Z','D'], ['N','C','K','S','H'], ['V','Z','D','F','N']],
+  // Set E
+  [['D','F','N','C','K'], ['H','O','V','Z','D'], ['N','C','K','S','H'], ['V','Z','D','F','N'], ['K','S','H','O','V']],
+];
+
+const SET_NAMES = ['A','B','C','D','E'];
+
+// ═══════════════════════════════════════════════════════════════════
+// CALIBRATION
+// ═══════════════════════════════════════════════════════════════════
+
+const CAL_TARGET_MM = 50;
+
+let pxPerMm = parseFloat(localStorage.getItem('vs_px_per_mm')) || 0;
+if (pxPerMm <= 0) {
+  pxPerMm = 6.0;
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('calWarning').style.display = 'inline';
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+
+let distanceOrder  = [];       // ['near','far'] or ['far','near']
+let currentDist    = null;    // 'near' or 'far'
+let orderSelected  = false;
+let firstDistDone  = false;   // true after first distance completes
+
+let testRunning    = false;
+let sizeIndex      = 0;
+let letterIndex    = 0;
+let timerStart     = 0;
+let timerInterval  = null;
+let waitingForResp = false;
+let currentLetter  = '';
+
+let firstLetterSet = 0;       // set chosen by user for the first distance
+
+// allReadings['near'][sizeIndex] = [{letter, correct, rt_ms}, ...]
+// allReadings['far'][sizeIndex]  = [{letter, correct, rt_ms}, ...]
+let allReadings = { near: null, far: null };
+
+// blurred['near'] = { 8: 0|1, 5: 0|1, ... }
+// blurred['far']  = { 16: 0|1, 10: 0|1, ... }
+let blurred = { near: {}, far: {} };
+
+// ═══════════════════════════════════════════════════════════════════
+// DISTANCE PICKER
+// ═══════════════════════════════════════════════════════════════════
+
+function selectOrder(nearFirst) {
+  distanceOrder = nearFirst ? ['near', 'far'] : ['far', 'near'];
+  currentDist   = distanceOrder[0];
+  orderSelected = true;
+  firstDistDone = false;
+  allReadings   = { near: null, far: null };
+  blurred       = { near: {}, far: {} };
+
+  document.getElementById('distPickerModal').classList.remove('active');
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('distDisplay').textContent = getDistLabel(currentDist);
+  document.getElementById('placeholder').textContent =
+    `Pick letter set. Distance: ${getDistLabel(currentDist)}. Tap ▶ Start.`;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════════════════════════════
+
+function startTest() {
+  if (testRunning || !orderSelected || firstDistDone) return;
+
+  testRunning  = true;
+  sizeIndex    = 0;
+  letterIndex  = 0;
+  firstLetterSet = parseInt(document.getElementById('setSelect').value);
+
+  allReadings[currentDist] = getSizes(currentDist).map(() => []);
+  blurred[currentDist] = {};
+
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('btnDownload').style.display = 'none';
+  document.getElementById('setSelect').disabled = true;
+  document.getElementById('btnStart').disabled = true;
+  showNextLetter();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SHOW LETTER
+// ═══════════════════════════════════════════════════════════════════
+
+function showNextLetter() {
+  if (!testRunning) return;
+
+  const sizes = getSizes(currentDist);
+  const sizeMm  = sizes[sizeIndex];
+  const setIdx  = parseInt(document.getElementById('setSelect').value);
+  currentLetter = LETTER_SETS[setIdx][sizeIndex][letterIndex];
+  const px      = pxPerMm * sizeMm;
+
+  document.getElementById('placeholder').style.display = 'none';
+  const el = document.getElementById('letter');
+  el.textContent  = currentLetter;
+  el.style.fontSize = px + 'px';
+
+  document.getElementById('testDisplay').textContent =
+    `${sizeIndex + 1} / ${sizes.length}  (${sizeMm} mm)`;
+  document.getElementById('letterCount').textContent =
+    `${letterIndex + 1} / ${LETTERS_PER_SIZE}`;
+
+  const block = allReadings[currentDist][sizeIndex];
+  document.getElementById('btnCorrect').disabled = false;
+  document.getElementById('btnWrong').disabled   = false;
+  document.getElementById('btnUndo').disabled    = block.length === 0 && sizeIndex === 0;
+  waitingForResp = true;
+
+  clearInterval(timerInterval);
+  timerStart = performance.now();
+  document.getElementById('rtDisplay').textContent = '...';
+
+  timerInterval = setInterval(() => {
+    document.getElementById('rtDisplay').textContent =
+      Math.round(performance.now() - timerStart) + ' ms';
+  }, 16);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RESPOND
+// ═══════════════════════════════════════════════════════════════════
+
+function respond(correct) {
+  if (!waitingForResp) return;
+
+  clearInterval(timerInterval);
+  const rt = Math.round(performance.now() - timerStart);
+
+  document.getElementById('rtDisplay').textContent = rt + ' ms';
+  const res = document.getElementById('lastResult');
+  res.textContent  = correct ? 'CORRECT' : 'WRONG';
+  res.className    = 'stat-value ' + (correct ? 'col-green' : 'col-red');
+
+  document.getElementById('btnCorrect').disabled = true;
+  document.getElementById('btnWrong').disabled   = true;
+  document.getElementById('btnUndo').disabled    = false;
+  waitingForResp = false;
+
+  allReadings[currentDist][sizeIndex].push({ letter: currentLetter, correct, rt_ms: rt });
+
+  appendLogEntry(currentLetter, correct, rt);
+
+  setTimeout(() => {
+    document.getElementById('letter').textContent = '';
+    letterIndex++;
+
+    if (letterIndex >= LETTERS_PER_SIZE) {
+      endOfSizeBlock();
+    } else {
+      showNextLetter();
+    }
+  }, 350);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// END OF SIZE BLOCK → show pause + blur
+// ═══════════════════════════════════════════════════════════════════
+
+function endOfSizeBlock() {
+  clearInterval(timerInterval);
+  waitingForResp = false;
+  document.getElementById('btnCorrect').disabled = true;
+  document.getElementById('btnWrong').disabled   = true;
+  document.getElementById('btnUndo').disabled    = true;
+
+  const sizes = getSizes(currentDist);
+  const sizeMm  = sizes[sizeIndex];
+  const block   = allReadings[currentDist][sizeIndex];
+  const correct = block.filter(r => r.correct).length;
+  const avgRt   = Math.round(block.reduce((s, r) => s + r.rt_ms, 0) / block.length);
+  const passed  = correct >= 3;
+
+  appendLogSummary(sizeMm, correct, avgRt);
+
+  const isLast = sizeIndex >= sizes.length - 1;
+
+  document.getElementById('pauseTitle').textContent =
+    `Test ${sizeIndex + 1} Complete — ${sizeMm} mm`;
+  document.getElementById('pauseSubtitle').textContent =
+    passed ? '✓ Passed this size' : '✗ Failed this size (< 3/5 correct)';
+
+  const pillCorrect = document.getElementById('pausePillCorrect');
+  const correctVal  = document.getElementById('pauseCorrectVal');
+  correctVal.textContent = `${correct} / ${LETTERS_PER_SIZE}`;
+  correctVal.className   = 'pill-value ' + (passed ? 'green' : 'red');
+  pillCorrect.className  = 'result-pill ' + (passed ? 'pill-pass' : 'pill-fail');
+
+  document.getElementById('pauseRtVal').textContent = avgRt + ' ms';
+
+  // Reset blur section
+  document.getElementById('blurSection').style.display = '';
+  document.getElementById('btnBlurClear').className  = 'ctrl-btn btn-correct blur-btn';
+  document.getElementById('btnBlurBlurry').className = 'ctrl-btn btn-wrong blur-btn';
+  document.getElementById('btnBlurClear').disabled = false;
+  document.getElementById('btnBlurBlurry').disabled = false;
+
+  // Hide actions until blur answered
+  document.getElementById('pauseActions').style.display = 'none';
+
+  const continueBtn  = document.getElementById('btnContinue');
+  const nextLabel    = document.getElementById('pauseNextLabel');
+  if (isLast) {
+    continueBtn.textContent = 'Finish & View Results';
+    nextLabel.textContent   = 'This was the final test at this distance.';
+  } else {
+    continueBtn.textContent = `Next test → ${sizes[sizeIndex + 1]} mm`;
+    nextLabel.textContent   = `Up next: Test ${sizeIndex + 2} of ${sizes.length}`;
+  }
+
+  document.getElementById('pauseModal').classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// BLUR ANSWER
+// ═══════════════════════════════════════════════════════════════════
+
+function answerBlur(val) {
+  const sizes = getSizes(currentDist);
+  const sizeMm = sizes[sizeIndex];
+
+  // Store blur answer
+  blurred[currentDist][sizeMm] = val;
+
+  // Visual feedback
+  document.getElementById('btnBlurClear').className  = 'ctrl-btn blur-btn ' + (val === 0 ? 'btn-correct selected' : 'btn-neutral dimmed');
+  document.getElementById('btnBlurBlurry').className = 'ctrl-btn blur-btn ' + (val === 1 ? 'btn-wrong selected' : 'btn-neutral dimmed');
+  document.getElementById('btnBlurClear').disabled  = true;
+  document.getElementById('btnBlurBlurry').disabled = true;
+
+  // Show retake/continue
+  document.getElementById('pauseActions').style.display = '';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RETAKE — wipe this size's readings, redo from letter 0
+// ═══════════════════════════════════════════════════════════════════
+
+function retakeCurrentSize() {
+  document.getElementById('pauseModal').classList.remove('active');
+
+  const sizes = getSizes(currentDist);
+  const sizeMm = sizes[sizeIndex];
+  delete blurred[currentDist][sizeMm];
+  allReadings[currentDist][sizeIndex] = [];
+  letterIndex = 0;
+
+  rebuildLog();
+  showNextLetter();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CONTINUE — advance to next size or distance complete
+// ═══════════════════════════════════════════════════════════════════
+
+function continueToNext() {
+  document.getElementById('pauseModal').classList.remove('active');
+
+  const sizes = getSizes(currentDist);
+  sizeIndex++;
+
+  if (sizeIndex >= sizes.length) {
+    onDistanceComplete();
+  } else {
+    letterIndex = 0;
+    showNextLetter();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DISTANCE COMPLETE → transition or finish
+// ═══════════════════════════════════════════════════════════════════
+
+function onDistanceComplete() {
+  testRunning = false;
+  clearInterval(timerInterval);
+
+  document.getElementById('lastResult').textContent = 'DONE';
+  document.getElementById('lastResult').className   = 'stat-value col-green';
+  document.getElementById('testDisplay').textContent = '—';
+  document.getElementById('letterCount').textContent = '—';
+  document.getElementById('rtDisplay').textContent   = '—';
+
+  // Clean up UI
+  document.getElementById('placeholder').style.display = '';
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('setSelect').disabled = false;
+
+  if (!firstDistDone) {
+    // First distance → show transition modal
+    firstDistDone = true;
+    showTransitionModal();
+  } else {
+    // Second distance → combined summary
+    finishTest();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TRANSITION MODAL
+// ═══════════════════════════════════════════════════════════════════
+
+function showTransitionModal() {
+  const completed = distanceOrder[0];
+  const next      = distanceOrder[1];
+  const nextSet   = (firstLetterSet + 1) % 5;
+  const nextSizes = getSizes(next);
+  const sizesLabel = nextSizes.join(', ') + ' mm';
+
+  document.getElementById('transitionTitle').textContent =
+    `${getDistLabel(completed)} Complete`;
+
+  document.getElementById('transitionMsg').innerHTML =
+    `Now move the phone to <strong>${getDistLabel(next)}</strong>.<br>` +
+    `Hold at arm's length, measured with a ruler.`;
+
+  // Show next sizes
+  const sizesContainer = document.getElementById('transitionSizes');
+  sizesContainer.innerHTML = nextSizes.map(s =>
+    `<span class="size-chip">${s} mm</span>`
+  ).join('');
+
+  document.getElementById('transitionSetInfo').textContent =
+    `Letter set auto-advancing to Set ${SET_NAMES[nextSet]}`;
+
+  document.getElementById('distTransitionModal').classList.add('active');
+}
+
+function startNextDistance() {
+  document.getElementById('distTransitionModal').classList.remove('active');
+
+  currentDist = distanceOrder[1];
+  testRunning = true;
+  sizeIndex   = 0;
+  letterIndex = 0;
+
+  // Auto-advance letter set
+  const nextSet = (firstLetterSet + 1) % 5;
+  document.getElementById('setSelect').value = nextSet;
+  document.getElementById('setSelect').disabled = true;
+  document.getElementById('btnStart').disabled = true;
+
+  document.getElementById('distDisplay').textContent = getDistLabel(currentDist);
+
+  allReadings[currentDist] = getSizes(currentDist).map(() => []);
+  blurred[currentDist] = {};
+  document.getElementById('log').innerHTML = '';
+  showNextLetter();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// FINISH — combined summary (both distances)
+// ═══════════════════════════════════════════════════════════════════
+
+function finishTest() {
+  testRunning = false;
+  clearInterval(timerInterval);
+
+  document.getElementById('lastResult').textContent = 'DONE';
+  document.getElementById('lastResult').className   = 'stat-value col-green';
+  document.getElementById('testDisplay').textContent = '—';
+  document.getElementById('letterCount').textContent = '—';
+  document.getElementById('rtDisplay').textContent   = '—';
+
+  // Build combined summary table
+  const table = document.getElementById('summaryTable');
+  let html = '';
+
+  // Near section
+  html += '<tr><td class="sum-section-header" colspan="5">40 cm (Near) — Hyperopia</td></tr>';
+  html += '<tr><th>Test</th><th>Size</th><th>Correct</th><th>Avg RT</th><th>Pass</th></tr>';
+  if (allReadings['near']) {
+    allReadings['near'].forEach((block, i) => {
+      if (!block) return;
+      const correct = block.filter(r => r.correct).length;
+      const avgRt   = block.length > 0
+        ? Math.round(block.reduce((s, r) => s + r.rt_ms, 0) / block.length) + 'ms' : '—';
+      const passed  = correct >= 3;
+      const cls     = passed ? 'pass-cell' : 'fail-cell';
+      html += `<tr>
+        <td>${i + 1}</td>
+        <td>${NEAR_MM[i]} mm</td>
+        <td class="${cls}">${correct} / ${LETTERS_PER_SIZE}</td>
+        <td>${avgRt}</td>
+        <td class="${cls}">${passed ? '✓' : '✗'}</td>
+      </tr>`;
+    });
+  }
+
+  // Far section
+  html += '<tr><td class="sum-section-header far" colspan="5">80 cm (Far) — Myopia</td></tr>';
+  html += '<tr><th>Test</th><th>Size</th><th>Correct</th><th>Avg RT</th><th>Pass</th></tr>';
+  if (allReadings['far']) {
+    allReadings['far'].forEach((block, i) => {
+      if (!block) return;
+      const correct = block.filter(r => r.correct).length;
+      const avgRt   = block.length > 0
+        ? Math.round(block.reduce((s, r) => s + r.rt_ms, 0) / block.length) + 'ms' : '—';
+      const passed  = correct >= 3;
+      const cls     = passed ? 'pass-cell' : 'fail-cell';
+      html += `<tr>
+        <td>${i + 1}</td>
+        <td>${FAR_MM[i]} mm</td>
+        <td class="${cls}">${correct} / ${LETTERS_PER_SIZE}</td>
+        <td>${avgRt}</td>
+        <td class="${cls}">${passed ? '✓' : '✗'}</td>
+      </tr>`;
+    });
+  }
+
+  table.innerHTML = html;
+
+  document.getElementById('btnDownload').style.display = '';
+  document.getElementById('summaryModal').classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// UNDO — within the current size block only
+// ═══════════════════════════════════════════════════════════════════
+
+function undoLast() {
+  if (!testRunning || waitingForResp) return;
+  const block = allReadings[currentDist][sizeIndex];
+  if (!block || block.length === 0) return;
+
+  block.pop();
+  letterIndex = block.length;
+  rebuildLog();
+
+  document.getElementById('lastResult').textContent = '—';
+  document.getElementById('lastResult').className   = 'stat-value col-dim';
+  document.getElementById('btnUndo').disabled = block.length === 0 && sizeIndex === 0;
+
+  showNextLetter();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// LOG HELPERS
+// ═══════════════════════════════════════════════════════════════════
+
+function appendLogEntry(letter, correct, rt) {
+  const log   = document.getElementById('log');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML =
+    `<span class="${correct ? 'c' : 'w'}">${correct ? '✓' : '✗'}</span> ${letter} — ${rt} ms`;
+  log.insertBefore(entry, log.firstChild);
+}
+
+function appendLogSummary(sizeMm, correct, avgRt) {
+  const log = document.getElementById('log');
+  const div = document.createElement('div');
+  div.className = 'log-summary';
+  div.textContent = `${sizeMm}mm: ${correct}/${LETTERS_PER_SIZE} · ${avgRt}ms avg`;
+  log.insertBefore(div, log.firstChild);
+  const hr = document.createElement('div');
+  hr.className = 'log-divider';
+  log.insertBefore(hr, log.firstChild);
+}
+
+function rebuildLog() {
+  const log = document.getElementById('log');
+  log.innerHTML = '';
+  const sizes = getSizes(currentDist);
+  for (let si = sizeIndex; si >= 0; si--) {
+    const block = allReadings[currentDist][si];
+    if (!block || block.length === 0) continue;
+    for (let li = block.length - 1; li >= 0; li--) {
+      const r = block[li];
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      entry.innerHTML =
+        `<span class="${r.correct ? 'c' : 'w'}">${r.correct ? '✓' : '✗'}</span> ${r.letter} — ${r.rt_ms} ms`;
+      log.appendChild(entry);
+    }
+    if (block.length === LETTERS_PER_SIZE) {
+      const correct = block.filter(r => r.correct).length;
+      const avgRt   = Math.round(block.reduce((s, r) => s + r.rt_ms, 0) / block.length);
+      appendLogSummary(sizes[si], correct, avgRt);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CSV DOWNLOAD
+// ═══════════════════════════════════════════════════════════════════
+
+function downloadCSV() {
+  const orderStr = distanceOrder.map(d => getDistLabel(d)).join(' → ');
+
+  // Determine which letter set was used for each distance
+  let nearLetterSet, farLetterSet;
+  if (distanceOrder[0] === 'near') {
+    nearLetterSet = firstLetterSet;
+    farLetterSet  = (firstLetterSet + 1) % 5;
+  } else {
+    farLetterSet  = firstLetterSet;
+    nearLetterSet = (firstLetterSet + 1) % 5;
+  }
+
+  // ── Near (40cm) aggregates ──
+  const nearRtCols      = [];
+  const nearCorrectCols = [];
+  const nearBlurCols    = [];
+  let nearTotalCorrect  = 0;
+  let nearTotalLetters  = 0;
+  let nearAllRts        = [];
+  let nearMinFont       = '';
+  const nearReadings    = allReadings['near'];
+  const nearBlur        = blurred['near'] || {};
+
+  if (nearReadings) {
+    for (let i = 0; i < NEAR_MM.length; i++) {
+      const block   = nearReadings[i];
+      const correct = block ? block.filter(r => r.correct).length : 0;
+      const rts     = block ? block.map(r => r.rt_ms) : [];
+      const avgRt   = rts.length > 0 ? Math.round(rts.reduce((a,b)=>a+b,0)/rts.length) : '';
+      const passed  = correct >= 3 ? 1 : 0;
+      const blur    = nearBlur[NEAR_MM[i]] !== undefined ? nearBlur[NEAR_MM[i]] : '';
+
+      nearRtCols.push(avgRt);
+      nearCorrectCols.push(passed);
+      nearBlurCols.push(blur);
+      nearTotalCorrect += correct;
+      nearTotalLetters += block ? block.length : 0;
+      nearAllRts = nearAllRts.concat(rts);
+      if (passed) nearMinFont = NEAR_MM[i];
+    }
+  }
+
+  const nearAccuracy = nearTotalLetters > 0 ? (nearTotalCorrect / nearTotalLetters).toFixed(4) : '';
+  const nearRtAvg    = nearAllRts.length > 0
+    ? Math.round(nearAllRts.reduce((a,b)=>a+b,0) / nearAllRts.length) : '';
+
+  // ── Far (80cm) aggregates ──
+  const farRtCols      = [];
+  const farCorrectCols = [];
+  const farBlurCols    = [];
+  let farTotalCorrect  = 0;
+  let farTotalLetters  = 0;
+  let farAllRts        = [];
+  let farMinFont       = '';
+  const farReadings    = allReadings['far'];
+  const farBlur        = blurred['far'] || {};
+
+  if (farReadings) {
+    for (let i = 0; i < FAR_MM.length; i++) {
+      const block   = farReadings[i];
+      const correct = block ? block.filter(r => r.correct).length : 0;
+      const rts     = block ? block.map(r => r.rt_ms) : [];
+      const avgRt   = rts.length > 0 ? Math.round(rts.reduce((a,b)=>a+b,0)/rts.length) : '';
+      const passed  = correct >= 3 ? 1 : 0;
+      const blur    = farBlur[FAR_MM[i]] !== undefined ? farBlur[FAR_MM[i]] : '';
+
+      farRtCols.push(avgRt);
+      farCorrectCols.push(passed);
+      farBlurCols.push(blur);
+      farTotalCorrect += correct;
+      farTotalLetters += block ? block.length : 0;
+      farAllRts = farAllRts.concat(rts);
+      if (passed) farMinFont = FAR_MM[i];
+    }
+  }
+
+  const farAccuracy = farTotalLetters > 0 ? (farTotalCorrect / farTotalLetters).toFixed(4) : '';
+  const farRtAvg    = farAllRts.length > 0
+    ? Math.round(farAllRts.reduce((a,b)=>a+b,0) / farAllRts.length) : '';
+
+  const cols = [
+    'participant_id','age','gender','sphere_od','sphere_os',
+    'distance_order','letter_set_near','letter_set_far','notes',
+    'near_accuracy','near_response_time_ms','near_min_font_mm',
+    'near_rt_8mm','near_rt_5mm','near_rt_3mm','near_rt_2mm','near_rt_1pt5mm',
+    'near_correct_8mm','near_correct_5mm','near_correct_3mm','near_correct_2mm','near_correct_1pt5mm',
+    'near_blur_8mm','near_blur_5mm','near_blur_3mm','near_blur_2mm','near_blur_1pt5mm',
+    'far_accuracy','far_response_time_ms','far_min_font_mm',
+    'far_rt_16mm','far_rt_10mm','far_rt_6mm','far_rt_4mm','far_rt_3mm',
+    'far_correct_16mm','far_correct_10mm','far_correct_6mm','far_correct_4mm','far_correct_3mm',
+    'far_blur_16mm','far_blur_10mm','far_blur_6mm','far_blur_4mm','far_blur_3mm'
+  ];
+
+  const vals = [
+    '','','','','',
+    orderStr, SET_NAMES[nearLetterSet], SET_NAMES[farLetterSet], '',
+    nearAccuracy, nearRtAvg, nearMinFont,
+    ...nearRtCols, ...nearCorrectCols, ...nearBlurCols,
+    farAccuracy, farRtAvg, farMinFont,
+    ...farRtCols, ...farCorrectCols, ...farBlurCols
+  ];
+
+  const csv  = cols.join(',') + '\n' + vals.join(',') + '\n';
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'participant_results.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CALIBRATION
+// ═══════════════════════════════════════════════════════════════════
+
+function showCalibration() {
+  document.getElementById('calibrationModal').classList.add('active');
+  const saved = parseFloat(localStorage.getItem('vs_px_per_mm'));
+  const slider = document.getElementById('calSlider');
+  if (saved > 0) {
+    slider.value = Math.min(Math.max(Math.round(saved * CAL_TARGET_MM), 50), 600);
+    document.getElementById('calStatus').textContent = `Saved: ${saved.toFixed(2)} px/mm`;
+  } else {
+    const guess = Math.round((window.devicePixelRatio || 1) * 96 / 25.4 * CAL_TARGET_MM);
+    slider.value = Math.min(Math.max(guess, 50), 600);
+    document.getElementById('calStatus').textContent = '';
+  }
+  updateCalBar(slider.value);
+}
+
+function updateCalBar(val) {
+  const px  = parseInt(val);
+  const ppm = (px / CAL_TARGET_MM).toFixed(2);
+  document.getElementById('calBar').style.width = px + 'px';
+  document.getElementById('calBarLabel').textContent =
+    `${px} px  ·  ${ppm} px/mm  ·  target = 50 mm`;
+}
+
+function closeCalibration() {
+  document.getElementById('calibrationModal').classList.remove('active');
+}
+
+function saveCalibration() {
+  const px = parseInt(document.getElementById('calSlider').value);
+  pxPerMm  = px / CAL_TARGET_MM;
+  localStorage.setItem('vs_px_per_mm', pxPerMm.toFixed(4));
+  document.getElementById('calStatus').textContent = `✓ Saved: ${pxPerMm.toFixed(2)} px/mm`;
+  document.getElementById('calWarning').style.display = 'none';
+  setTimeout(closeCalibration, 1100);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RESET / CLOSE
+// ═══════════════════════════════════════════════════════════════════
+
+function resetAll() {
+  testRunning = false;
+  clearInterval(timerInterval);
+  waitingForResp = false;
+
+  orderSelected  = false;
+  firstDistDone  = false;
+  allReadings    = { near: null, far: null };
+  blurred        = { near: {}, far: {} };
+  currentDist    = null;
+  distanceOrder  = [];
+  sizeIndex      = 0;
+  letterIndex    = 0;
+
+  document.getElementById('letter').textContent         = '';
+  document.getElementById('placeholder').style.display   = '';
+  document.getElementById('placeholder').textContent     = 'Select test order, choose a letter set, then tap ▶ Start';
+  document.getElementById('btnCorrect').disabled         = true;
+  document.getElementById('btnWrong').disabled           = true;
+  document.getElementById('btnUndo').disabled            = true;
+  document.getElementById('btnDownload').style.display   = 'none';
+  document.getElementById('setSelect').disabled          = false;
+  document.getElementById('btnStart').disabled           = true;
+  document.getElementById('distDisplay').textContent     = '—';
+  document.getElementById('rtDisplay').textContent       = '—';
+  document.getElementById('lastResult').textContent      = '—';
+  document.getElementById('lastResult').className        = 'stat-value col-dim';
+  document.getElementById('testDisplay').textContent     = '—';
+  document.getElementById('letterCount').textContent     = '—';
+  document.getElementById('log').innerHTML               = '';
+  document.getElementById('pauseModal').classList.remove('active');
+  document.getElementById('summaryModal').classList.remove('active');
+  document.getElementById('distTransitionModal').classList.remove('active');
+
+  // Show distance picker again
+  document.getElementById('distPickerModal').classList.add('active');
+}
+
+function closeSummary() {
+  document.getElementById('summaryModal').classList.remove('active');
+}
+
+// Show distance picker on load
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('distPickerModal').classList.add('active');
+});
+</script>
+</body>
+</html>

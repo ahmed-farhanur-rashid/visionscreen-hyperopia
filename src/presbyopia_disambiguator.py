@@ -1,22 +1,20 @@
 """
-VisionScreen Pro — Presbyopia–Hyperopia Disambiguation Module
-[NOVEL] Contribution 2: Formally separates structural hyperopia from
-presbyopia with an age-indexed decision rule.
+VisionScreen Pro — Refractive Error Disambiguation Module
+[NOVEL] Separates myopia, hyperopia, and presbyopia with an age-indexed decision rule.
+
+Detection logic (dual-distance protocol):
+  - Myopia:      poor far clarity (< 0.50) + good near clarity (>= 0.50)
+  - Hyperopia:   poor near clarity (< 0.50) + good far clarity (>= 0.50)
+  - Presbyopia:  age >= 40 + poor near + good far (age-related, not structural)
+  - Mixed:       both near and far fail → refer
+  - Normal:      both near and far pass
 
 IMPORTANT: This module uses heuristic approximations, NOT validated clinical
 formulae. Clinical validation against wavefront aberrometry data is required
-before any clinical deployment. The PRESBYOPIA_SPHERE_FRACTION = 0.50 is a
-conservative approximation that presbyopia accounts for ~50% of the observed
-near deficit when mixed with structural hyperopia.
+before any clinical deployment.
 
-Corrected formula (plan.md Fix #2):
-  residual_sphere = max(0.0, raw_sphere_estimate - 0.5 * expected_add)
-  instead of subtracting the full add power, which conflates presbyopic add
-  with sphere offset.
-
-Near-only protocol: far_clarity is optional. When absent (age >= 40),
-returns UNCERTAIN_REFER because presbyopia cannot be separated from
-hyperopia without a far measurement.
+Near-only protocol: When far_clarity is None, only hyperopia can be detected.
+Myopia requires a far measurement.
 """
 
 import numpy as np
@@ -43,22 +41,20 @@ def disambiguate(age: float, near_clarity: float,
                  far_clarity: float = None,
                  pres_fraction: float = PRESBYOPIA_SPHERE_FRACTION) -> dict:
     """
-    Separate structural hyperopia from presbyopia.
+    Separate myopia, structural hyperopia, and presbyopia.
 
     Parameters
     ----------
     age : float
         Patient age in years.
     near_clarity : float
-        Near clarity score (0.0–1.0).
+        Near clarity score (0.0-1.0).
     raw_sphere_estimate : float
         Raw estimated sphere power (D) before disambiguation.
+        Negative for myopia, positive for hyperopia.
     far_clarity : float or None
-        Far clarity score (0.0–1.0). If None (near-only protocol):
-          - Age < 40: far_ok assumed True (physiologically justified —
-            young hyperopes characteristically preserve far acuity)
-          - Age >= 40: result is UNCERTAIN_REFER (cannot separate
-            presbyopia from hyperopia without a far measurement)
+        Far clarity score (0.0-1.0). If None (near-only protocol):
+          - Only hyperopia can be detected; myopia is undetectable.
     pres_fraction : float
         Fraction of expected add power attributed to presbyopia.
         Default from config. Parameterised here for sensitivity analysis.
@@ -66,26 +62,36 @@ def disambiguate(age: float, near_clarity: float,
     Returns
     -------
     dict with keys:
-        - label: 'NORMAL', 'HYPEROPIA', 'PRESBYOPIA', 'HYPEROPIA_PRESBYOPIA',
-                 or 'UNCERTAIN_REFER'
-        - structural_sphere: estimated structural hyperopia component (D)
+        - label: 'NORMAL', 'MYOPIA', 'HYPEROPIA', 'PRESBYOPIA',
+                 'HYPEROPIA_PRESBYOPIA', 'MIXED_REFER', or 'UNCERTAIN_REFER'
+        - structural_sphere: estimated structural component (D)
         - add_power: recommended near addition (D) if presbyopic component present
         - confidence: 'HIGH' / 'MODERATE' / 'LOW'
     """
     near_fail = near_clarity < NEAR_CLARITY_THRESHOLD
 
     if far_clarity is not None:
-        far_ok = far_clarity >= FAR_CLARITY_THRESHOLD
-    elif age < 40:
-        far_ok = True   # physiological assumption: young hyperopes pass far
+        far_fail = far_clarity < FAR_CLARITY_THRESHOLD
+        far_ok = not far_fail
     else:
-        far_ok = None   # ambiguous: cannot distinguish without far measurement
+        far_fail = None
+        far_ok = None
 
-    # Age >= 40, no far measurement
-    if far_ok is None:
+    # ── Near-only protocol (far_clarity is None) ─────────────────────────────
+    if far_clarity is None:
         if not near_fail:
             return {'label': 'NORMAL', 'structural_sphere': 0.0,
                     'add_power': 0.0, 'confidence': 'HIGH'}
+        # Near failure without far measurement — could be hyperopia or presbyopia
+        if age < 40:
+            # Young patient failing near: structural hyperopia
+            return {
+                'label': 'HYPEROPIA',
+                'structural_sphere': max(0.0, raw_sphere_estimate),
+                'add_power': 0.0,
+                'confidence': 'HIGH' if raw_sphere_estimate > 0.5 else 'MODERATE',
+            }
+        # Age >= 40: cannot separate presbyopia from hyperopia without far
         return {
             'label': 'UNCERTAIN_REFER',
             'structural_sphere': max(0.0, raw_sphere_estimate),
@@ -93,10 +99,33 @@ def disambiguate(age: float, near_clarity: float,
             'confidence': 'LOW',
         }
 
-    if not (near_fail and far_ok):
+    # ── Dual-distance protocol (far_clarity is provided) ─────────────────────
+
+    # Case 1: Both near and far pass → NORMAL
+    if not near_fail and far_ok:
         return {'label': 'NORMAL', 'structural_sphere': 0.0,
                 'add_power': 0.0, 'confidence': 'HIGH'}
 
+    # Case 2: Both near and far fail → MIXED (refer to optometrist)
+    if near_fail and not far_ok:
+        return {
+            'label': 'MIXED_REFER',
+            'structural_sphere': raw_sphere_estimate,
+            'add_power': interpolate_add_power(age) if age >= 40 else 0.0,
+            'confidence': 'LOW',
+        }
+
+    # Case 3: Near passes, far fails → MYOPIA
+    if not near_fail and not far_ok:
+        return {
+            'label': 'MYOPIA',
+            'structural_sphere': raw_sphere_estimate,  # negative diopters
+            'add_power': 0.0,
+            'confidence': 'HIGH' if abs(raw_sphere_estimate) > 0.5 else 'MODERATE',
+        }
+
+    # Case 4: Near fails, far passes → HYPEROPIA (or PRESBYOPIA if age >= 40)
+    # near_fail AND far_ok
     if age < 40:
         # Young patient failing near: structural hyperopia only
         return {
@@ -133,21 +162,24 @@ def disambiguate(age: float, near_clarity: float,
 # ── Quick smoke test ──────────────────────────────────────────────────────────
 if __name__ == '__main__':
     cases = [
-        (25, 0.35, 2.10),   # young hyperope (no far_clarity)
-        (50, 0.40, 1.60),   # presbyope + hyperope (no far_clarity → UNCERTAIN_REFER)
-        (52, 0.45, 0.80),   # presbyopia only (no far_clarity → UNCERTAIN_REFER)
-        (30, 0.80, 0.10),   # normal
-        (25, 0.35, 2.10, 0.90),  # young hyperope WITH far_clarity
-        (50, 0.40, 1.60, 0.88),  # presbyope + hyperope WITH far_clarity
+        # (age, near_clarity, sphere, far_clarity)
+        (25, 0.80, -2.10, 0.30),    # young myope (good near, poor far)
+        (25, 0.35, 2.10, 0.90),     # young hyperope (poor near, good far)
+        (50, 0.40, 1.60, 0.88),     # presbyope + hyperope
+        (52, 0.45, 0.80, 0.85),     # presbyopia only
+        (30, 0.80, 0.10, 0.90),     # normal
+        (45, 0.30, -1.50, 0.25),    # mixed (both fail)
+        (25, 0.35, 2.10),           # young hyperope (no far_clarity)
+        (50, 0.40, 1.60),           # presbyope (no far_clarity → UNCERTAIN)
     ]
     for case in cases:
         if len(case) == 4:
             age, nc, sphere, fc = case
             result = disambiguate(age, nc, sphere, far_clarity=fc)
             print(f"Age={age}, near={nc:.0%}, far={fc:.0%}, "
-                  f"raw={sphere:+.2f}D → {result}")
+                  f"raw={sphere:+.2f}D -> {result['label']}")
         else:
             age, nc, sphere = case
             result = disambiguate(age, nc, sphere)
             print(f"Age={age}, near={nc:.0%}, far=None, "
-                  f"raw={sphere:+.2f}D → {result}")
+                  f"raw={sphere:+.2f}D -> {result['label']}")

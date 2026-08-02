@@ -7,6 +7,7 @@ seaborn==0.13.2
 scipy==1.13.0
 joblib==1.4.0
 shap==0.45.0
+xgboost==2.0.3
 ctgan==0.12.1
 tf-keras==2.16.0
 pyyaml==6.0.1

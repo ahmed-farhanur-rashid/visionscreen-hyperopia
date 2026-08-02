@@ -1,9 +1,13 @@
 """
-VisionScreen Pro — Hyperopia Component
-Central configuration: all magic numbers extracted as named constants.
+VisionScreen Pro — Central Configuration
+All magic numbers extracted as named constants.
 
 Clinical/physical constants are hardcoded (ISO-derived, should not change).
 Pipeline variables are loaded from config/config.yaml (edit between runs).
+
+Supports both myopia and hyperopia detection via dual-distance protocol:
+  Near test: 40 cm (0.40 m) — ISO near-point standard
+  Far test:  80 cm (0.80 m) — functional far acuity screening
 """
 
 import os
@@ -20,20 +24,29 @@ with open(_config_path, 'r') as f:
 # ── Physical / Clinical Constants (ISO-derived, do not edit) ─────────────────
 NEAR_DISTANCE_M          = 0.40                     # 40 cm — ISO near-point standard
 REQUIRED_NEAR_POWER      = 1 / NEAR_DISTANCE_M      # 2.50 D at 40 cm
-NEAR_CLARITY_THRESHOLD   = 0.50
-FAR_CLARITY_THRESHOLD    = 0.65                      # kept for disambiguator fallback
+NEAR_CLARITY_THRESHOLD   = 0.50                     # below = near failure (hyperopia signal)
 
-ACCOMMODATION_COMPENSATION_FRACTION = 0.30
-PRESBYOPIA_SPHERE_FRACTION = 0.50
-SPHERE_ROUND_STEP              = 0.25
+FAR_DISTANCE_M           = 0.80                     # 80 cm — functional far acuity screening
+REQUIRED_FAR_POWER       = 1 / FAR_DISTANCE_M       # 1.25 D at 80 cm
+FAR_CLARITY_THRESHOLD    = 0.50                     # below = far failure (myopia signal)
 
-# ── Feature Specification (Near-Only Protocol) ────────────────────────────────
+MYOPIA_CLARITY_THRESHOLD = 0.50                     # far clarity < this → myopia flag
+HYPEROPIA_CLARITY_THRESHOLD = 0.50                  # near clarity < this → hyperopia flag
+
+ACCOMMODATION_COMPENSATION_FRACTION = 0.30          # heuristic, not from published formula
+PRESBYOPIA_SPHERE_FRACTION = 0.50                   # heuristic
+SPHERE_ROUND_STEP              = 0.25               # round to nearest 0.25 D
+
+# ── Feature Specification (Dual-Distance Protocol) ────────────────────────────
 FEATURE_COLS = [
     'near_min_font',
     'near_accuracy',
     'near_response_time',
-    'latency_slope',        # [NOVEL] temporal biomarker
-    'acc_reserve_ratio',    # [NOVEL] accommodation reserve
+    'latency_slope',
+    'far_min_font',
+    'far_accuracy',
+    'far_response_time',
+    'far_latency_slope',
     'age',
     'cs_factor',
     'A_max',
@@ -45,6 +58,7 @@ CLASSIFICATION_TARGET  = 'label'
 # ── Pipeline Variables (from config/config.yaml) ──────────────────────────────
 USE_REAL_FOR_CTGAN         = _cfg.get('use_real_for_ctgan', False)
 COMBINE_REAL_AND_SYNTHETIC = _cfg.get('combine_real_and_synthetic', False)
+TRAIN_ON_REAL              = _cfg.get('train_on_real', False)
 MIN_REAL_FOR_COMBINE       = _cfg.get('min_real_for_combine', 20)
 
 REAL_DATA_RAW_PATH       = _cfg.get('real_data_raw_path', 'data/raw/real_participants.csv')

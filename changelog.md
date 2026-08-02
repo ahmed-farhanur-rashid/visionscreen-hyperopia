@@ -1,5 +1,56 @@
 # Changelog
 
+## [2026-08-02] feat: 3-class classification, dual-distance protocol, XGBoost models
+
+### What changed
+
+**Classification overhaul — 3-class labels:**
+- Binary (hyperopia vs normal) replaced with 3-class: **myopia**, **normal**, **hyperopia**
+- `LabelEncoder` fit on full dataset, saved to `models/label_encoder.pkl` for inference
+- `preprocess.py` now returns `label_encoder_classes` in splits dict
+- RF/XGBoost classifiers use `class_weight='balanced'` and report 3-class metrics
+- Confusion matrices now show all 3 classes
+
+**Dual-distance protocol:**
+- `load_real_data.py` now computes both **near** and **far** latency slopes from `near_rt_*` / `far_rt_*` columns
+- Falls back to unprefixed `rt_size_*` columns if prefixed format absent
+- Outlier clipping: ±3σ from median on both latency slope features
+- `presbyopia_disambiguator.py` extended with myopia detection (poor far + good near), `MIXED_REFER` label, and dual-distance decision tree
+
+**XGBoost models:**
+- `train_models.py` adds XGBoost regressor and classifier (`xgboost` dependency)
+- CV adapts to mode: `real_only` → 5-fold stratified CV, `combined` → LOO-CV, `synthetic_only` → 5-fold
+
+**Best model pipeline (ultra-tuned XGBoost):**
+- Feature selection: drops `far_latency_slope` and `near_min_font` (worst domain-shifted features)
+- Per-feature moment matching domain alignment (test → train distribution)
+- CalibratedClassifierCV with isotonic regression (5-fold)
+- Optimal threshold search over [0.3, 0.7] for best accuracy
+- Saves `models/best_xgb_calibrated.pkl` + `models/best_xgb_meta.pkl`
+
+**Preprocessing:**
+- New `TRAIN_ON_REAL` mode (set in `config.yaml`): train and test on real data only with stratified 80/20 split
+- Falls back to combined/synthetic-only when `TRAIN_ON_REAL=False`
+
+**Visualisation:**
+- Added XGBoost predicted-vs-actual scatter and confusion matrix figures
+- Model comparison bar chart updated for 5 models (LR, RF, NN, XGBoost, Wisse 2019)
+
+**Config:**
+- `train_on_real: true` added to `config.yaml`
+- `use_real_for_ctgan: true` (was false)
+- Config comments removed (YAML simplified)
+
+**Data pipeline:**
+- CTGAN generator and data generator refactored for near-only protocol
+- `src/build_real_dataset.py` added (new script)
+
+### Files changed
+
+`src/train_models.py`, `src/preprocess.py`, `src/load_real_data.py`, `src/presbyopia_disambiguator.py`, `src/visualise_results.py`, `src/config.py`, `src/data_generator.py`, `src/ctgan_generator.py`, `src/feature_engineering.py`, `config/config.yaml`, `.gitignore`, `requirements.txt`
+
+---
+
 ## [2026-06-01] Fix: TFLite conversion — concrete function approach
 
 ### What went wrong (full history)

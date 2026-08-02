@@ -27,14 +27,10 @@ env/
 Thumbs.db
 
 # Generated pipeline outputs (large / reproducible)
-#models/*.pkl
-#models/*.keras
-#models/*.tflite
-#data/*.csv
-#data/*.pkl
-#results/*.csv
-#figures/*.png
+models/
+data/*
+!data/data_collector.html
+figures/*.png
 
 # Misc
-docs/
 conversations.json

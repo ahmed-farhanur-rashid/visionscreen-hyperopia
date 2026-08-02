@@ -1,26 +1,14 @@
-# VisionScreen Pro — Hyperopia Component
-# Tunable pipeline variables. Edit this file between runs.
-# Clinical/physical constants are in src/config.py (do not move — they are ISO-derived).
-
-# ── Pipeline Mode ─────────────────────────────────────────────────────────────
-# Set USE_REAL_FOR_CTGAN=true once data/raw/real_participants.csv exists.
-# Set COMBINE_REAL_AND_SYNTHETIC=true to train on synthetic, test on real.
-use_real_for_ctgan: false
-combine_real_and_synthetic: false
+combine_real_and_synthetic: true
+ctgan_batch: 50
+ctgan_epochs: 300
 min_real_for_combine: 20
-
-# ── File Paths (relative to project root) ─────────────────────────────────────
-real_data_raw_path:       "data/raw/real_participants.csv"
-real_data_processed_path: "data/real_participants_processed.csv"
-synthetic_data_path:      "data/hyperopia_dataset_ctgan.csv"
-physics_data_path:        "data/hyperopia_dataset.csv"
-
-# ── Data Generation ───────────────────────────────────────────────────────────
-seed_n:        80       # small physics-based seed for CTGAN
-target_n:      500      # final synthetic dataset size
-ctgan_epochs:  300
-ctgan_batch:   50
-random_state:  42
-
-# ── Model / Referral ─────────────────────────────────────────────────────────
-uncertainty_referral_threshold: 1.50  # D — refer to optometrist if 90% interval > this
+physics_data_path: data/hyperopia_dataset.csv
+random_state: 42
+real_data_processed_path: data/real_participants_processed.csv
+real_data_raw_path: data/raw/real_participants.csv
+seed_n: 80
+synthetic_data_path: data/hyperopia_dataset_ctgan.csv
+target_n: 500
+train_on_real: true
+uncertainty_referral_threshold: 1.5
+use_real_for_ctgan: true
